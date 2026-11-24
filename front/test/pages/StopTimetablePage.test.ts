@@ -97,11 +97,13 @@ describe("StopTimetablePage", () => {
         });
     });
 
-    it("leaves a whole stop's name and its directions to the page's heading", async () => {
-        const { wrapper } = await mountPage("/trojmiasto/timetable/stops/s1?date=2026-11-13");
+    it("leaves naming the stop and listing its lines to the page's heading", async () => {
+        const whole = await mountPage("/trojmiasto/timetable/stops/s1?date=2026-11-13");
+        expect(whole.wrapper.find("header").exists()).toBe(false);
 
-        expect(wrapper.find("header").exists()).toBe(false);
-        expect(wrapper.findComponent({ name: "StopDestinations" }).exists()).toBe(false);
+        const atLine = await mountPage("/trojmiasto/timetable/lines/l6/stops/s1");
+        expect(atLine.wrapper.findComponent({ name: "StopLabel" }).exists()).toBe(false);
+        expect(atLine.wrapper.findComponent({ name: "StopDestinations" }).exists()).toBe(false);
     });
 
     it("tells the layout which stop it loaded, so the breadcrumbs can name it", async () => {
@@ -118,16 +120,6 @@ describe("StopTimetablePage", () => {
         expect(timetableQueries()[0]).not.toHaveProperty("line");
         expect(wrapper.find(".timetable").attributes("data-date")).toBe(today);
         expect(wrapper.find(".timetable").attributes("data-line-fixed")).toBe("false");
-    });
-
-    it("heads a line at the stop with the stop and the direction of the line's track through it", async () => {
-        const { wrapper } = await mountPage("/trojmiasto/timetable/lines/l6/stops/s1");
-
-        expect(wrapper.find("h2").text()).toBe("Brama Wyżynna 01");
-        expect(wrapper.find(".direction").text()).toBe("Kierunek: Strzyża PKM");
-        expect(wrapper.find("header").findComponent({ name: "StopDestinations" }).props("destinations")).toEqual(
-            stop.destinations,
-        );
     });
 
     it("shows one line's day on the line's route", async () => {
@@ -202,14 +194,6 @@ describe("StopTimetablePage", () => {
             const { wrapper } = await mountPage("/trojmiasto/timetable/lines/l6/stops/s1", { routes });
 
             expect(routeLink(wrapper)?.attributes("href")).toBe("/trojmiasto/timetable/lines/l6?track=t6");
-        });
-
-        it("names the direction of the track the route link opens", async () => {
-            const main = await mountPage("/trojmiasto/timetable/lines/l6/stops/s1", { routes });
-            expect(main.wrapper.find(".direction").text()).toBe("Kierunek: Strzyża PKM");
-
-            const side = await mountPage("/trojmiasto/timetable/lines/l6/stops/s1?track=t6-short", { routes });
-            expect(side.wrapper.find(".direction").text()).toBe("Kierunek: Wrzeszcz");
         });
 
         it("keeps the track in the URL when it runs through the stop", async () => {

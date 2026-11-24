@@ -2,31 +2,34 @@
     <div class="page-container timetable-page">
         <header class="header">
             <ui-breadcrumbs :crumbs="crumbs" class="trail" />
-            <!-- what the page is about: a line at a stop is the line's timetable, the stop is the column's heading -->
-            <!-- on the search, its own section's title says it already -->
+            <!-- what the page is about, a line at a stop naming both; on the search its own section's title says it -->
             <h1 class="heading" :class="{ 'visually-hidden': !onLineRoute && !route.params.stop }">
-                <template v-if="onLineRoute">
-                    Rozkład linii
-                    <!-- at a stop, the line switches to the stop's other lines -->
-                    <timetable-line-picker
-                        v-if="headingLine && route.params.stop"
-                        :line="headingLine"
-                        :lines="stopLines"
-                        :line-to="lineAtStop"
-                        :all-to="wholeStop"
-                    />
-                    <line-symbol v-else-if="headingLine" :line="headingLine" size="large" />
-                </template>
-                <template v-else-if="route.params.stop">
+                <template v-if="route.params.stop">
                     Rozkład na
                     <stop-label v-if="headingStop" :stop="headingStop" />
                     <template v-else>przystanku</template>
+                    <template v-if="onLineRoute">
+                        dla
+                        <!-- the line switches to the stop's other lines -->
+                        <timetable-line-picker
+                            v-if="headingLine"
+                            :line="headingLine"
+                            :lines="stopLines"
+                            :line-to="lineAtStop"
+                            :all-to="wholeStop"
+                        />
+                        <template v-else>linii</template>
+                    </template>
+                </template>
+                <template v-else-if="onLineRoute">
+                    Rozkład linii
+                    <line-symbol v-if="headingLine" :line="headingLine" size="large" />
                 </template>
                 <template v-else>Rozkłady jazdy</template>
             </h1>
-            <!-- a whole stop's lines, under its name; a line at a stop has them under the stop in its column -->
+            <!-- the stop's lines, under its name -->
             <stop-destinations
-                v-if="!onLineRoute && headingStop?.destinations?.length"
+                v-if="route.params.stop && headingStop?.destinations?.length"
                 :destinations="headingStop.destinations"
                 wrap
                 class="destinations"
