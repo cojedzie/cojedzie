@@ -570,7 +570,7 @@ describe("TimetablePage's header", () => {
         return [h1.text(), stop.exists() ? stop.props("stop").id : line.exists() ? line.props("line").id : null];
     };
 
-    it("heads the search, a stop by its name, and a line with or without a stop by the line", async () => {
+    it("heads the search, a stop by its name, a line by the line, and a line at a stop by both", async () => {
         load();
         const { wrapper, router } = await mountSection("/trojmiasto/timetable", [], routes);
         expect(heading(wrapper)).toEqual(["Rozkłady jazdy", null]);
@@ -585,10 +585,13 @@ describe("TimetablePage's header", () => {
 
         await router.push("/trojmiasto/timetable/lines/l8/stops/s1");
         await flushPromises();
-        expect(heading(wrapper)).toEqual([expect.stringMatching(/^Rozkład linii/), "l8"]);
+        const h1 = wrapper.find("h1");
+        expect(h1.text()).toMatch(/^Rozkład na Brama Wyżynna\s*01 dla\s+8/);
+        expect(h1.findComponent({ name: "StopLabel" }).props("stop")).toMatchObject({ id: "s1" });
+        expect(h1.findComponent({ name: "LineSymbol" }).props("line")).toMatchObject({ id: "l8" });
     });
 
-    it("lists a whole stop's directions under its name, leaving a line's stop to its column", async () => {
+    it("lists a stop's directions under its name, with or without a line", async () => {
         load();
         const { wrapper, router } = await mountSection("/trojmiasto/timetable/stops/s1", [], routes);
         const directions = () => wrapper.find("header h1 + .stop-destinations");
@@ -601,12 +604,16 @@ describe("TimetablePage's header", () => {
 
         await router.push("/trojmiasto/timetable/lines/l8/stops/s1");
         await flushPromises();
-        expect(directions().exists()).toBe(false);
+        expect(
+            directions()
+                .findAll(".name")
+                .map(name => name.text()),
+        ).toEqual(["Jelitkowo", "Migowo"]);
     });
 
     it("says what the page is until its line or stop loads", async () => {
         const onLine = await mountSection("/trojmiasto/timetable/lines/l8/stops/s1", [], routes);
-        expect(heading(onLine.wrapper)).toEqual(["Rozkład linii", null]);
+        expect(heading(onLine.wrapper)).toEqual(["Rozkład na przystanku dla linii", null]);
 
         const atStop = await mountSection("/trojmiasto/timetable/stops/s2", [], routes);
         expect(heading(atStop.wrapper)).toEqual(["Rozkład na przystanku", null]);

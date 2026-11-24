@@ -1,25 +1,12 @@
 <template>
     <article class="stop-timetable-page">
-        <!-- a whole stop is named by the page's heading, its lines under it; a line at a stop is the line's, the stop
-             heads the column -->
-        <header v-if="lineId" class="header">
-            <h2 class="title">
-                <stop-label v-if="stop" :stop="stop" />
-            </h2>
-            <div class="direction-row">
-                <span v-if="direction" class="direction">Kierunek: {{ direction }}</span>
-                <!-- on a phone the line page is hidden next to the stop: the way to it -->
-                <router-link v-if="trackRoute" :to="trackRoute" class="route-link">
-                    <ui-icon icon="destination" />
-                    Trasa
-                </router-link>
-            </div>
-            <stop-destinations
-                v-if="stop?.destinations?.length"
-                :destinations="stop.destinations"
-                wrap
-                class="directions"
-            />
+        <!-- the stop and the line are named by the page's heading, the stop's lines under it; on a phone, where the
+             line page is hidden next to the stop, a line at a stop adds the way to it -->
+        <header v-if="trackRoute" class="header">
+            <router-link v-if="trackRoute" :to="trackRoute" class="route-link">
+                <ui-icon icon="destination" />
+                Trasa
+            </router-link>
         </header>
 
         <template v-if="ready">
@@ -35,7 +22,6 @@
                 :time-zone="provider.timezone"
                 :range="range"
                 :line-fixed="!!lineId"
-                :heading-level="lineId ? 3 : 2"
                 :now="seenAt"
             />
         </template>
@@ -54,14 +40,11 @@ import {
     fetchTimetableDay,
     timetableDateFromQuery,
     timetableDateQuery,
-    trackDestination,
 } from "@/timetable";
 import { Temporal } from "@/time";
 import { useToday } from "@/composables/useToday";
 import { useSelectionStore } from "@/stores/selection";
 import { useTimetableSettingsStore } from "@/stores/timetable-settings";
-import StopDestinations from "@/components/stop/StopDestinations.vue";
-import StopLabel from "@/components/stop/StopLabel.vue";
 import StopTimetable from "@/components/timetable/StopTimetable.vue";
 import UiIcon from "@/components/ui/UiIcon.vue";
 
@@ -174,8 +157,6 @@ const track = computed(() => {
     return chooseTrack(lineTracks, { query: route.query.track });
 });
 
-const direction = computed(() => (track.value ? trackDestination(track.value)?.name : undefined));
-
 // the line page on that track
 const trackRoute = computed((): RouteLocationRaw | null => {
     const shown = track.value;
@@ -199,49 +180,25 @@ const trackRoute = computed((): RouteLocationRaw | null => {
     @apply section-surface;
 }
 
-/* as far from the timetable as the page's header is from the columns */
+/* on a phone only, from md the line page is next to the stop; as far from the timetable as the page's header is from
+   the columns */
 .header {
     display: flex;
-    flex-direction: column;
-    gap: --spacing(2);
     margin-block-end: --spacing(6);
-}
-
-.title {
-    margin: 0;
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-medium);
-    line-height: var(--leading-tight);
-}
-
-.direction-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: --spacing(2);
-    margin-block-start: calc(--spacing(2) * -1);
     font-size: var(--text-sm);
+
+    @variant md {
+        display: none;
+    }
 }
 
-.direction {
-    color: var(--color-muted);
-}
-
-.directions {
-    font-size: var(--text-sm);
-}
-
-/* a 44px tap target, on a phone only: from md the line page is next to the stop */
+/* a 44px tap target */
 .route-link {
     display: inline-flex;
     gap: --spacing(1);
     align-items: center;
     min-block-size: --spacing(11);
     margin-inline-start: auto;
-
-    @variant md {
-        display: none;
-    }
 }
 
 .no-timetable,
