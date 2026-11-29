@@ -91,8 +91,8 @@ const date = defineModel<Temporal.PlainDate>("date", { required: true });
 const view = defineModel<StopTimetableView>("view", { default: "list" });
 const grouping = defineModel<StopTimetableGrouping>("grouping", { default: "line" });
 
-// the date is the page's main control, in the primary colour
-const picker = computed(() => ({ variant: "primary", min: props.range?.from, max: props.range?.to }) as const);
+// the date sits next to the heading, small and plain, so it doesn't outweigh it
+const picker = computed(() => ({ size: "small", min: props.range?.from, max: props.range?.to }) as const);
 
 const views: UiToggleGroupOption<StopTimetableView>[] = [
     { value: "list", label: "Lista", icon: "timetable-list" },
