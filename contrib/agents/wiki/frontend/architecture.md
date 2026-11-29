@@ -142,7 +142,8 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   back to the device's zone where nothing provides one. Days never follow it: they stay the provider's (`useToday`).
 - `components/ui/UiSection.vue` + `UiSectionSettings.vue` — the page's titled blocks. A section has an optional
   `icon` and `title` (or a `#title` slot getting both), an `#actions` slot on the right of the header and the
-  content in the default slot; `collapsible` adds a fold button (state in `v-model:collapsed`, or internal).
+  content in the default slot; the actions take no height (centred on the bar, reaching into its padding), so every
+  section's bar is as tall as its title, with buttons or a date picker or without; `collapsible` adds a fold button (state in `v-model:collapsed`, or internal).
   `UiSectionSettings` is the gear button for `#actions`: it opens its slot in a `UiDialog` anchored to itself,
   teleported to `#popups` and labelled with the gear's `label`. As the dialog is at the end of the page, opening it
   focuses its first control, and Escape closes it and focuses the gear again (`usePopupFocus`, shared by the popups a

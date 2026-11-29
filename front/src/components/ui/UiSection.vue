@@ -74,10 +74,12 @@ defineSlots<{
         margin-inline-end: --spacing(1);
     }
 
+    /* the actions take no height: centred on the bar, they reach into its padding, so every section's bar is as tall
+       as its title, with or without them */
     & .tools {
         display: flex;
         align-items: center;
-        margin-block: calc(--spacing(2) * -1);
+        block-size: 0;
     }
 }
 </style>
