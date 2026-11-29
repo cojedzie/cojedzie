@@ -68,6 +68,17 @@ Feature: Parameter errors
       | stops       |
       | stop-groups |
 
+  Scenario Outline: An unknown choice of destination tracks is a bad request
+    When I request "/api/v1/test/<endpoint>"
+    Then the response status should be 400
+    And the response's "detail" should contain "Invalid destinations parameter"
+
+    Examples:
+      | endpoint                                           |
+      | stops/brama-wyzynna-01?destinations=side           |
+      | stops?embed=destinations&destinations=bogus        |
+      | stop-groups?embed=destinations&destinations[]=main |
+
   Scenario: Departures need at least one stop
     When I request "/api/v1/test/departures"
     Then the response status should be 400

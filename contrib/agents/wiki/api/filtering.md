@@ -23,6 +23,7 @@ Marker interface `Requirement`; all implementations are immutable.
 | `RelatedFilter($reference, ?$relationship)` | Restrict to records related to one or many `Referable` DTOs (e.g. `Stop::reference('123')`). Relationship defaults to the DTO class of the reference; it can also be a string key such as `'stop'` or `'destination'`. |
 | `LimitConstraint($offset, $count)` | Pagination. `LimitConstraint::count(n)` shorthand. |
 | `Embed($relationship)` | Load an optional relation into the result (e.g. `destinations`, `track`, `$refs.stops`). |
+| `EmbedDestinations(DestinationTracks)` | The `destinations` embed of stops, saying which tracks through a stop they come from: `All` (every passenger track, the default) or `Main` (each line's main tracks, or its side ones when the line has no main track through the stop). Handled by `EmbedDestinationsDatabaseHandler`, which treats a plain `Embed('destinations')` as `All`. |
 | `TimetableDay(?$date, DayMode)` | Timetable entries of a day in the provider's time zone (ADR 0029): `Calendar` (departure between the local midnights, so 23 or 25 h over DST), `Service` (`trip.serviceDate`), `Extended` (either). Handled by `TimetableDayDatabaseHandler`, which reads the zone from meta `timezone` (`GenericTimetableRepository::withTimezone()`, given `Provider::getTimezone()`) and today from the clock. |
 | `ValidityConstraint($at)` | Only versioned records valid at a moment (`ValidityAwareInterface`). Track repositories add one for now unless the requirements carry one; the `destinations` embed uses tracks valid now. |
 | `TrackKindConstraint(...TrackKind)` | Only tracks of the given kinds, or the track stops and timetable entries on them (ADR 0031). `GenericTrackRepository` (tracks and track stops) and `GenericTimetableRepository` (entries and departures) add `TrackKindConstraint::passenger()` (main and side) unless the requirements carry one, so depot runs never reach riders; the `destinations` embed applies it too. `TrackKindDatabaseHandler` reaches the track from meta `entity` with its own joins. |
@@ -49,6 +50,7 @@ constructor (see the swagger-php notes in [architecture.md](architecture.md#api-
 | `RelatedFilterParameterBinding(resource: Stop::class, parameter, relationship, from)` | `?stop=1,2` → `RelatedFilter([Stop::reference('1'), ...])`. With `['attributes', 'query']` the route placeholder and the query merge (`/tracks/a/stops?track=B` also adds B's stops; `/stops/a/timetable?stop=b` → both). |
 | `LimitParameterBinding(defaultLimit: 20, maxLimit: 100)` | `?limit=&offset=` → a `LimitConstraint`, limit clamped to `[0, maxLimit]`. The timetable uses `(1000, 1000)`. |
 | `EmbedParameterBinding(allowed: [...])` | `?embed=a,b` → one `Embed` per **allowed** value; unknown values are silently dropped. |
+| `DestinationsParameterBinding(always: false)` | `?embed=destinations&destinations=all\|main` → `EmbedDestinations`; `always: true` embeds without `?embed` (stop details). An unknown or listed `destinations` → 400. Used by the stop list, stop groups and stop details, whose short lists in the frontend ask for `main`. |
 | `ImportFilterParameterBinding()` | `FieldFilter` on `import` with equality operators (`?import=<uuid>`). |
 | `TimetableScopeParameterBinding()` | `stop`, `line`, `track` and `trip` related filters from the route or the query (lists add up); none of them → 400 `Should specify at least one of stop, line, track, trip.` (`InvalidParameterException::noneOf()`). |
 | `TimetableTimeParameterBinding()` | `?date=Y-m-d&day=calendar\|service\|extended` → `TimetableDay` (date null = today), or `?from=&to=` (ISO 8601 with offset, its `+` URL-encoded as `%2B` or `Z`, `from < to`) → two `FieldFilter`s on `departure`. Mixing them, one end of a range or a malformed value → 400. |
@@ -114,8 +116,9 @@ Defaults:
 Subclasses extend the map in `protected static function getHandlers()` (always `array_merge(parent::getHandlers(), …)`).
 Default requirements are added with `DatabaseRepository::withDefaults($requirements, ...$defaults)`, which skips a
 default whose class the requirements already carry.
-Example — `GenericStopRepository` routes `Embed('destinations')` to `EmbedDestinationsDatabaseHandler`
-(post-processing) and any other `Embed` to `GenericWithDatabaseHandler`.
+Example — `GenericStopRepository` routes `EmbedDestinations` and `Embed('destinations')` to
+`EmbedDestinationsDatabaseHandler` (post-processing) and any other `Embed` to `GenericWithDatabaseHandler`. Handlers
+are looked up by the requirement's exact class, so a subclass needs its own entry.
 
 ### Database handlers: mapping tables
 

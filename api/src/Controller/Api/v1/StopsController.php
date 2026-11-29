@@ -25,7 +25,7 @@ use App\Dto\CollectionResult;
 use App\Dto\Departure;
 use App\Dto\Stop;
 use App\Dto\Track;
-use App\Filter\Binding\Http\EmbedParameterBinding;
+use App\Filter\Binding\Http\DestinationsParameterBinding;
 use App\Filter\Binding\Http\FieldFilterParameterBinding;
 use App\Filter\Binding\Http\IdConstraintParameterBinding;
 use App\Filter\Binding\Http\LimitParameterBinding;
@@ -33,7 +33,7 @@ use App\Filter\Binding\Http\ParameterBinding;
 use App\Filter\Binding\Http\ParameterBindingGroup;
 use App\Filter\Binding\Http\ParameterBindingProvider;
 use App\Filter\Binding\Http\RelatedFilterParameterBinding;
-use App\Filter\Requirement\Embed;
+use App\Filter\Requirement\EmbedDestinations;
 use App\Filter\Requirement\FieldFilter;
 use App\Filter\Requirement\FieldFilterOperator;
 use App\Filter\Requirement\IdConstraint;
@@ -104,10 +104,11 @@ class StopsController extends Controller
     public function one(
         StopRepository $stopRepository,
         #[IdConstraintParameterBinding(parameter: 'stop', from: ['attributes'])]
-        IdConstraint $id
+        IdConstraint $id,
+        #[DestinationsParameterBinding(always: true)]
+        EmbedDestinations $embed,
     ): Response {
-        $embed = new Embed("destinations");
-        $stop  = $stopRepository->first($id, $embed);
+        $stop = $stopRepository->first($id, $embed);
 
         if ($stop === null) {
             throw new NotFoundHttpException('Stop not found.');
@@ -194,7 +195,7 @@ class StopsController extends Controller
                 ]
             ),
             new LimitParameterBinding(),
-            new EmbedParameterBinding(['destinations']),
+            new DestinationsParameterBinding(),
             new FieldFilterParameterBinding(
                 parameter: 'name',
                 field: 'name',
