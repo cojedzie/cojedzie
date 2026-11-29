@@ -45,7 +45,12 @@
             </div>
             <div class="column main">
                 <router-view v-slot="{ Component }">
-                    <component :is="Component" v-if="Component" @stop="stop = $event" />
+                    <component
+                        :is="Component"
+                        v-if="Component"
+                        @stop="stop = $event"
+                        @tracks="(id: string, tracks: Track[]) => (stopTracks = { stop: id, tracks })"
+                    />
                     <p v-else-if="onLine" class="hint">
                         Wybierz przystanek na trasie linii
                         <line-symbol v-if="line?.id === route.params.line" :line="line" />
@@ -60,7 +65,7 @@
 <script setup lang="ts">
 import { computed, shallowRef } from "vue";
 import { type RouteLocationRaw, useRoute } from "vue-router";
-import type { Line, StopWithDestinations } from "@/model";
+import type { Line, StopWithDestinations, Track } from "@/model";
 import { linesOfStop } from "@/timetable";
 import { BREADCRUMB_HOLD_MS, useBreadcrumbs } from "@/composables/useBreadcrumbs";
 import { useHeld } from "@/composables/useHeld";
@@ -88,6 +93,8 @@ const onLine = computed(() => route.name === "timetable-line");
 const line = shallowRef<Line | null>(null);
 /** The stop the stop's timetable loaded, named by the breadcrumbs */
 const stop = shallowRef<StopWithDestinations | null>(null);
+/** The tracks through the stop the stop's timetable loaded, their lines listed by the line picker */
+const stopTracks = shallowRef<{ stop: string; tracks: Track[] } | null>(null);
 
 const crumbs = useBreadcrumbs(() => ({ line: line.value, stop: stop.value }));
 
@@ -104,9 +111,10 @@ const headingStop = useHeld(
     BREADCRUMB_HOLD_MS,
 );
 
-// the line picker lists the open stop's lines once it is loaded, and switches between them on the same day
-const loadedStop = computed(() => (stop.value?.id === route.params.stop ? stop.value : null));
-const stopLines = computed(() => linesOfStop(loadedStop.value?.destinations ?? []));
+// the line picker lists the open stop's lines once they are loaded, and switches between them on the same day
+const stopLines = computed(() =>
+    stopTracks.value?.stop === route.params.stop ? linesOfStop(stopTracks.value.tracks) : [],
+);
 const sameDay = computed(() => (route.query.date ? { date: route.query.date } : {}));
 
 const lineAtStop = (line: Line): RouteLocationRaw => ({

@@ -50,8 +50,8 @@ import UiIcon from "@/components/ui/UiIcon.vue";
 
 defineOptions({ name: "StopTimetablePage" });
 
-/** `stop`: the stop loaded, so the layout can name it */
-const emit = defineEmits<{ stop: [stop: StopWithDestinations] }>();
+/** `stop`: the stop loaded, so the layout can name it; `tracks`: the tracks through it, the lines the layout lists */
+const emit = defineEmits<{ stop: [stop: StopWithDestinations]; tracks: [stop: string, tracks: Track[]] }>();
 
 const route = useRoute();
 const router = useRouter();
@@ -108,6 +108,7 @@ watch(
             stop.value = details.data as StopWithDestinations;
             tracks.value = stopTracks;
             emit("stop", stop.value);
+            emit("tracks", id, stopTracks);
         }
     },
     { immediate: true },

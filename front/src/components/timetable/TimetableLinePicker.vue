@@ -26,7 +26,7 @@
             <div ref="content" class="content">
                 <p class="title">Linie na tym przystanku</p>
                 <ul class="rows">
-                    <li v-for="{ line: other, directions } in lines" :key="other.id">
+                    <li v-for="{ line: other, direction } in lines" :key="other.id">
                         <router-link
                             :to="lineTo(other)"
                             class="row"
@@ -34,7 +34,7 @@
                             @click="open = false"
                         >
                             <line-symbol :line="other" />
-                            <span class="direction">{{ directions.join(", ") }}</span>
+                            <span class="direction">{{ direction }}</span>
                         </router-link>
                     </li>
                 </ul>
@@ -62,7 +62,7 @@ defineOptions({ name: "TimetableLinePicker" });
 defineProps<{
     /** The line shown */
     line: Line;
-    /** The stop's lines, with where they go from it */
+    /** The stop's lines, with where they mainly go from it */
     lines: StopLine[];
     /** Where picking a line leads: its timetable at the stop */
     lineTo: (line: Line) => RouteLocationRaw;

@@ -5,10 +5,10 @@ import type { Line } from "@/model";
 import { lines } from "./timetable.fixtures";
 
 const stopLines = [
-    { line: lines.six, directions: ["Łostowice"] },
-    { line: lines.eight, directions: ["Jelitkowo"] },
-    { line: lines.bus, directions: ["Przymorze Wielkie"] },
-    { line: lines.night, directions: ["Dworzec Główny", "Oliwa"] },
+    { line: lines.six, direction: "Łostowice" },
+    { line: lines.eight, direction: "Jelitkowo" },
+    { line: lines.bus, direction: "Przymorze Wielkie" },
+    { line: lines.night, direction: "Oliwa" },
 ];
 
 export default {

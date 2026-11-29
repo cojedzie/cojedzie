@@ -456,9 +456,26 @@ describe("TimetablePage's header", () => {
         s2: [towards("Łostowice", line("l8", "8", "tram"))],
     };
 
-    /** The stop timetable, reporting each stop it opens once the test lets it */
+    const through = (id: string, kind: string, onLine: object, destination: string) => ({
+        id,
+        kind,
+        line: onLine,
+        destination: stop(`to-${destination}`, destination, "01"),
+    });
+    /** The tracks through the stops, a line's side ones going elsewhere than its main one */
+    const tracksOf: Record<string, object[]> = {
+        s1: [
+            through("t8s", "side", line("l8", "8", "tram"), "Zajezdnia"),
+            through("t8", "main", line("l8", "8", "tram"), "Jelitkowo"),
+            through("t6", "main", line("l6", "6", "tram"), "Jelitkowo"),
+            through("t2", "main", line("l2", "2", "tram"), "Migowo"),
+        ],
+        s2: [through("t8b", "main", line("l8", "8", "tram"), "Łostowice")],
+    };
+
+    /** The stop timetable, reporting each stop it opens and its tracks once the test lets it */
     const stopPage = defineComponent({
-        emits: ["stop"],
+        emits: ["stop", "tracks"],
         setup(_, { emit }) {
             const route = useRoute();
             watch(
@@ -467,6 +484,7 @@ describe("TimetablePage's header", () => {
                     await loaded;
                     const found = [bramaUp, bramaDown].find(stop => stop.id === id)!;
                     emit("stop", { ...found, destinations: destinationsOf[found.id] });
+                    emit("tracks", found.id, tracksOf[found.id]);
                 },
                 { immediate: true },
             );
@@ -643,7 +661,7 @@ describe("TimetablePage's header", () => {
                 current: row.attributes("aria-current"),
             }));
 
-        it("switches a line at a stop to another of the stop's lines, or to all of them, keeping the day", async () => {
+        it("switches a line at a stop to another of the stop's lines, each by its main direction, or to all of them, keeping the day", async () => {
             load();
             const { wrapper, router } = await mountSection(
                 "/trojmiasto/timetable/lines/l8/stops/s1?track=t1&date=2026-11-13",
