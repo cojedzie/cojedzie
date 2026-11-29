@@ -2,8 +2,8 @@
     <article class="stop-timetable-page">
         <!-- the stop and the line are named by the page's heading, the stop's lines under it; on a phone, where the
              line page is hidden next to the stop, a line at a stop adds the way to it -->
-        <header v-if="trackRoute" class="header">
-            <router-link v-if="trackRoute" :to="trackRoute" class="route-link">
+        <header v-if="lineId && shownRoute" class="header">
+            <router-link :to="shownRoute" class="route-link">
                 <ui-icon icon="destination" />
                 Trasa
             </router-link>
@@ -42,6 +42,8 @@ import {
     timetableDateQuery,
 } from "@/timetable";
 import { Temporal } from "@/time";
+import { BREADCRUMB_HOLD_MS } from "@/composables/useBreadcrumbs";
+import { useHeld } from "@/composables/useHeld";
 import { useToday } from "@/composables/useToday";
 import { useSelectionStore } from "@/stores/selection";
 import { useTimetableSettingsStore } from "@/stores/timetable-settings";
@@ -177,6 +179,9 @@ const trackRoute = computed((): RouteLocationRaw | null => {
         query: { track: shown.id },
     };
 });
+
+// like the heading, the link stays while the next stop's tracks load, rather than leaving the page shorter for a moment
+const shownRoute = useHeld(trackRoute, BREADCRUMB_HOLD_MS);
 </script>
 
 <style scoped>

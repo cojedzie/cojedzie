@@ -77,7 +77,8 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   page fetches the day and persists the choices (see [Timetable pages](#timetable-pages)). With `now` (the page passes
   it only for today) it marks the first run not gone yet (`nearestEntry` over the day sorted by planned time): each
   view sets `data-nearest` on that run's cell (prop `nearest`, a departure key) and `StopTimetable` scrolls it to the
-  middle whenever the view shown is rebuilt (the day loaded, another view picked), not when a minute passes. The views: `TimetableListPerLine` (`buildLineLists`), `TimetableListCombined`
+  middle when the first day is shown and when a view or grouping is picked; another stop, line or day keeps the page
+  where the reader left it (the timetable stays mounted across them), and so does a minute passing. The views: `TimetableListPerLine` (`buildLineLists`), `TimetableListCombined`
   (`buildTimetableList`: each cell a button with the time and `LineSymbol simple`, the headsign in a `UiTooltip` with
   the `click` trigger, which toggles on a tap and closes with a click elsewhere or Escape; tooltips have no tap
   otherwise, as a tapped button isn't focused on iOS), `TimetableHoursPerLine` (`buildLineTimetables`: a table of hour
@@ -383,7 +384,8 @@ line or the date changes; stale responses are dropped. The stop's name and its d
 first and keeps the list to one row; the section shows every line and lets it wrap, `wrap`) are the section's, under
 the `h1`, and so is the line, changed there (above). A whole stop has no header of its own; on a line at a stop the
 column's header is, on a phone only, where the line page is hidden, a "Trasa" link to the line's track shown there
-(below). That track, opened by "Trasa" (`timetable-line` with `?track=`), is the page's `?track=` when that track runs through the stop, otherwise the
+(below), held like the heading (`useHeld`) while the next stop's tracks load, so the page doesn't shorten for a
+moment. That track, opened by "Trasa" (`timetable-line` with `?track=`), is the page's `?track=` when that track runs through the stop, otherwise the
 line's first track through
 it, main before side (`chooseTrack` over the line's tracks among the stop's, which `fetchStopTracks` asks for at
 version `^1.1` to get their `kind`). The date comes
