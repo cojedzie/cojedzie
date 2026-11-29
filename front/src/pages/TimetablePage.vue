@@ -35,7 +35,7 @@
                 class="destinations"
             />
         </header>
-        <div class="columns" :class="{ 'with-main': stopOpen }">
+        <div ref="columns" class="columns" :class="{ 'with-main': stopOpen }">
             <!-- the route's side view (the line page), otherwise the search, kept across routes with its query -->
             <div class="column side">
                 <router-view v-slot="{ Component }" name="side">
@@ -63,11 +63,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef } from "vue";
+import { computed, shallowRef, useTemplateRef } from "vue";
 import { type RouteLocationRaw, useRoute } from "vue-router";
 import type { Line, StopWithDestinations, Track } from "@/model";
 import { linesOfStop } from "@/timetable";
 import { BREADCRUMB_HOLD_MS, useBreadcrumbs } from "@/composables/useBreadcrumbs";
+import { useHeightWhileBusy } from "@/composables/useHeightWhileBusy";
 import { useHeld } from "@/composables/useHeld";
 import { useSelectionStore } from "@/stores/selection";
 import LineSymbol from "@/components/line/LineSymbol.vue";
@@ -88,6 +89,9 @@ void selection.loadProvider(route.params.provider as string);
 // on a phone a stop's timetable stands alone, otherwise the left column does
 const stopOpen = computed(() => route.params.stop !== undefined);
 const onLine = computed(() => route.name === "timetable-line");
+
+// the columns load on their own: switching the line, one of them could shorten the page before the other grows it
+useHeightWhileBusy(useTemplateRef("columns"));
 
 /** The line the line page loaded, named by the hint and the breadcrumbs without fetching it again */
 const line = shallowRef<Line | null>(null);

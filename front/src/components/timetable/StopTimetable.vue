@@ -1,5 +1,5 @@
 <template>
-    <section ref="root" class="stop-timetable" aria-label="Rozkład jazdy">
+    <section ref="root" class="stop-timetable" aria-label="Rozkład jazdy" :aria-busy="loading ? 'true' : undefined">
         <div class="heading">
             <h2 class="title">Godziny odjazdów</h2>
             <ui-date-picker v-model="date" v-bind="picker" class="picker" />
@@ -21,20 +21,27 @@
             </div>
         </div>
 
-        <p v-if="loading" class="empty">Wczytywanie rozkładu…</p>
-        <p v-else-if="departures.length === 0" class="empty">Brak odjazdów w wybranym dniu</p>
-        <timetable-list-per-line v-else-if="shown.kind === 'list-per-line'" :lists="shown.lists" :nearest="nearest" />
-        <timetable-list-combined
-            v-else-if="shown.kind === 'list-combined'"
-            :entries="shown.entries"
-            :nearest="nearest"
-        />
-        <timetable-hours-per-line
-            v-else-if="shown.kind === 'hours-per-line'"
-            :tables="shown.tables"
-            :nearest="nearest"
-        />
-        <timetable-hours-combined v-else :rows="shown.rows" :nearest="nearest" />
+        <!-- the day shown before stays, dimmed, while the next loads -->
+        <div class="day" :class="{ busy: loading }">
+            <p v-if="loading && departures.length === 0" class="empty">Wczytywanie rozkładu…</p>
+            <p v-else-if="departures.length === 0" class="empty">Brak odjazdów w wybranym dniu</p>
+            <timetable-list-per-line
+                v-else-if="shown.kind === 'list-per-line'"
+                :lists="shown.lists"
+                :nearest="nearest"
+            />
+            <timetable-list-combined
+                v-else-if="shown.kind === 'list-combined'"
+                :entries="shown.entries"
+                :nearest="nearest"
+            />
+            <timetable-hours-per-line
+                v-else-if="shown.kind === 'hours-per-line'"
+                :tables="shown.tables"
+                :nearest="nearest"
+            />
+            <timetable-hours-combined v-else :rows="shown.rows" :nearest="nearest" />
+        </div>
     </section>
 </template>
 
@@ -72,7 +79,8 @@ const props = defineProps<{
     range?: TimetableRange;
     /** The stop's timetable of one line: the grouping is moot, and its switch hidden */
     lineFixed?: boolean;
-    /** The day is being fetched: the controls stay, the views wait */
+    /** The next day is being fetched: the departures given stay shown, dimmed, until it comes, so the page keeps its
+     * height and its scroll; with none it says it is loading */
     loading?: boolean;
     /** The moment the day is seen at, only when it is today: the views mark the first run not gone yet, scrolled to */
     now?: Temporal.Instant;
@@ -140,6 +148,11 @@ watch(
 
 <style scoped>
 @reference "@styles/tailwind.css";
+
+.busy {
+    opacity: var(--opacity-muted);
+    transition: opacity var(--duration-normal) var(--ease-in-out);
+}
 
 /* the heading and the gear over a line, the day next to them, or on a phone under them across the whole width */
 .heading {

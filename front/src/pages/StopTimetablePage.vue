@@ -17,8 +17,8 @@
                 v-model:date="date"
                 v-model:view="view"
                 v-model:grouping="settings.grouping"
-                :departures="departures ?? []"
-                :loading="departures === null"
+                :departures="departures"
+                :loading="loading"
                 :time-zone="provider.timezone"
                 :range="range"
                 :line-fixed="!!lineId"
@@ -114,7 +114,10 @@ watch(
     { immediate: true },
 );
 
-const departures = shallowRef<Departure[] | null>(null);
+/** The day shown; the previous one stays while the next loads, so the page keeps its height and its scroll */
+const departures = shallowRef<Departure[]>([]);
+/** A day is being fetched */
+const loading = ref(true);
 const failed = ref(false);
 /** When the day shown was fetched, only when it is today: the timetable scrolls to that time */
 const seenAt = shallowRef<Temporal.Instant | undefined>();
@@ -126,8 +129,7 @@ watch(
         let current = true;
         onCleanup(() => (current = false));
 
-        departures.value = null;
-        failed.value = false;
+        loading.value = true;
 
         if (!tracks || !hasTimetable) {
             return;
@@ -139,12 +141,15 @@ watch(
 
             if (current) {
                 departures.value = entries;
+                failed.value = false;
+                loading.value = false;
                 seenAt.value = shown.equals(today.value) ? Temporal.Now.instant() : undefined;
             }
         } catch (error) {
             if (current) {
                 console.error("Failed to fetch the timetable", error);
                 failed.value = true;
+                loading.value = false;
             }
         }
     },
