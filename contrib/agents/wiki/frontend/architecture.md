@@ -362,7 +362,7 @@ when `router.hasRoute("timetable-line")`, otherwise the rows aren't links); the 
 the stop rows (`list-underlined`).
 Its "Przystanki" section searches stop groups by name from three characters, through `searchStopGroups`
 (`components/stop-picker/search.ts`, framework-free, taking the API client, shared with `StopPicker` so both find stops
-alike); a late answer to an older query is dropped, and an empty answer
+alike, each with its main destinations: `embed=destinations&destinations=main`); a late answer to an older query is dropped, and an empty answer
 says "Brak przystanków dla „…”". The results stay while a longer query is searched, as in `StopPicker`, so they don't
 flicker away while typing; the spinner shows only while there are none yet. Group names are only headings (timetables
 are of single stops); each stop is a `StopPickerEntry` whose `primary-action` is `TimetableStopLink`
@@ -380,7 +380,7 @@ it without the page styling inside `StopPickerHistory` (ADR 0036).
 
 Children: `timetable-stop` (`stops/:stop`) and `timetable-line-stop` (`lines/:line/stops/:stop`), both
 `pages/StopTimetablePage.vue`, of a single stop, never a group. It fetches the stop (`v1_stop_details`, with its
-destinations) and its tracks once per stop, then the day (`fetchTimetableDay` with those tracks) whenever the stop, the
+main destinations, `destinations=main`) and its tracks once per stop, then the day (`fetchTimetableDay` with those tracks) whenever the stop, the
 line or the date changes; stale responses are dropped. The stop's name and its directions with their lines
 (`components/stop/StopDestinations.vue`, shared with `StopPickerEntry`, which compacts the lines into groups by type
 first and keeps the list to one row; the section shows every line and lets it wrap, `wrap`) are the section's, under
@@ -393,7 +393,9 @@ it, main before side (`chooseTrack` over the line's tracks among the stop's, whi
 version `^1.1` to get their `kind`). The date comes
 from `?date=` (`timetableDateFromQuery`) and picking one pushes it (`timetableDateQuery`). A provider with
 `timetable: null` gets a message instead of the timetable. `StopDetailsDialog` links to `timetable-stop` by name with
-only the stop's id; vue-router takes the provider from the current route.
+only the stop's id; vue-router takes the provider from the current route. Its "Kierunki" lists every destination of
+the stop, shortened runs included, so the dialog loads the stop's details itself (the default `destinations=all`)
+rather than taking the main ones of the `StopPickerEntry` it opens from, which it shows until they load.
 
 The view is remembered app-wide in the `timetable-settings` store, once for every page: `view` stays `null` until a
 rider picks one, and until then a whole stop shows the list and a line at a stop hour rows (remembering a view per kind

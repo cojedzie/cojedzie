@@ -169,7 +169,7 @@ describe("TimetablePage's search", () => {
         expect(stopGroupQueries()).toEqual([]);
 
         await type(wrapper, "Bra");
-        expect(stopGroupQueries()).toEqual([{ name: "Bra", embed: "destinations" }]);
+        expect(stopGroupQueries()).toEqual([{ name: "Bra", embed: "destinations", destinations: "main" }]);
 
         const found = wrapper.find("section[aria-label=Przystanki]");
         expect(found.findAll("h3").map(heading => heading.text())).toEqual(["Brama Wyżynna", "Bramka"]);
@@ -292,7 +292,7 @@ describe("TimetablePage's search", () => {
         expect(router.currentRoute.value.name).toBe("timetable-stop");
         expect(wrapper.find(".stop-page").text()).toBe("s2");
         expect((wrapper.find("input").element as HTMLInputElement).value).toBe("Bra");
-        expect(stopGroupQueries()).toEqual([{ name: "Bra", embed: "destinations" }]);
+        expect(stopGroupQueries()).toEqual([{ name: "Bra", embed: "destinations", destinations: "main" }]);
 
         const links = wrapper.findAll("section[aria-label=Przystanki] .entry a");
         expect(links.map(link => link.attributes("aria-current"))).toEqual([undefined, "page", undefined]);

@@ -21,7 +21,7 @@
                 <h3 class="heading">Kierunki</h3>
                 <ul class="destinations">
                     <li
-                        v-for="possibleDestination in stop.destinations"
+                        v-for="possibleDestination in destinations"
                         :key="possibleDestination.stop.id"
                         class="destination"
                     >
@@ -130,6 +130,14 @@ const { data: tracks } = useDataFromEndpoint("v1_stop_tracks", {
     params: { stop: props.stop.id as string },
     version: "1.0",
 });
+
+// every destination of the stop: the stop lists give it only the main ones; theirs stay until the details load
+const { data: details } = useDataFromEndpoint("v1_stop_details", {
+    params: { stop: props.stop.id as string },
+    version: "^1.2",
+});
+
+const destinations = computed(() => details.value?.destinations ?? props.stop.destinations);
 
 const trackRepository = useService(TrackRepository.service);
 
