@@ -89,3 +89,25 @@ export function mainTracksOfLines(lines: Line[], tracks: Track[]): LineTrack[] {
 function destinationLabel(track: Track): string {
     return `→ ${trackDestination(track)?.name ?? ""}`;
 }
+
+/** A line at a stop, with where it mainly goes from there */
+export type StopLine = { line: Line; direction?: string };
+
+/**
+ * The lines of a stop's tracks, each once, in the order of their symbols ("6", "12", "N1") as the timetable lists them,
+ * each with the destination of its first track through the stop, main before side.
+ */
+export function linesOfStop(tracks: Track[]): StopLine[] {
+    const lines = new Map<string, Track[]>();
+
+    for (const track of tracks) {
+        lines.set(track.line.id, [...(lines.get(track.line.id) ?? []), track]);
+    }
+
+    return [...lines.values()]
+        .map(tracks => {
+            const [main] = orderTracks(tracks);
+            return { line: main.line, direction: trackDestination(main)?.name };
+        })
+        .sort((a, b) => a.line.symbol.localeCompare(b.line.symbol, undefined, { numeric: true }));
+}

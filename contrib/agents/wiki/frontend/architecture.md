@@ -303,11 +303,13 @@ that keeps what it was for a while once it goes `null`), so moving between stops
 read with the stop's name rather than with the timetable. On a line
 at a stop the line's symbol is `TimetableLinePicker`, the only way to change the line a stop's timetable shows: a button
 "Linia 8, zmień linię" (`aria-haspopup="dialog"`, `aria-expanded`) opening "Linie na tym przystanku" below it (across
-the page on a phone): the open stop's lines, each its `LineSymbol` and where it goes from the stop (`linesOfStop` over
-the stop's destinations, by symbol), the current one `aria-current="page"`, then "Wszystkie linie razem"; the rows link
+the page on a phone): the open stop's lines, each its `LineSymbol` and only its main direction from the stop
+(`linesOfStop` over the tracks through the stop, which the stop timetable emits as `tracks` with the stop's id: the
+destination of the line's first track there, main before side, so a short run's end doesn't crowd out where the line
+goes; by symbol), the current one `aria-current="page"`, then "Wszystkie linie razem"; the rows link
 to `timetable-line-stop` and `timetable-stop`, keeping only `?date=` (another line's `?track=` means nothing). It is
-presentational, the layout passes the lines and the links; it lists the stop's lines only once the stop of the route
-is loaded. Story: `Timetable/Line Picker`. It loads
+presentational, the layout passes the lines and the links; it lists the stop's lines only once the tracks of the route's stop
+are loaded. Story: `Timetable/Line Picker`. It loads
 the provider's details (`selection.loadProvider`), which the pages wait
 for: they carry the time zone and the timetable's range. The left column is the route's `side` view
 (`<router-view name="side">`, the line page) when it has one and `TimetableStartPage`, the search, otherwise, so the

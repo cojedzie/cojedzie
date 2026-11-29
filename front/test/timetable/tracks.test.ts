@@ -18,7 +18,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { chooseTrack, orderTracks, trackLabel } from "@/timetable";
+import { chooseTrack, linesOfStop, orderTracks, trackLabel } from "@/timetable";
 import type { Line, Stop, Track } from "@/model";
 
 const six: Line = { id: "l6", symbol: "6", type: "tram", night: false, fast: false, $type: "vnd.cojedzie.line" };
@@ -91,6 +91,28 @@ describe("trackLabel", () => {
             "→ Łostowice",
             "Łostowice → Jelitkowo",
             "Wrzeszcz → Jelitkowo",
+        ]);
+    });
+});
+
+describe("linesOfStop", () => {
+    const onLine = (symbol: string, through: Track): Track => ({
+        ...through,
+        line: { ...six, id: `l${symbol}`, symbol },
+    });
+
+    it("lists a stop's lines once each, by symbol, with where their main track goes from it", () => {
+        const lines = linesOfStop([
+            onLine("12", toWrzeszcz),
+            onLine("6", toWrzeszcz),
+            onLine("6", toJelitkowo),
+            onLine("N1", toLostowice),
+        ]);
+
+        expect(lines.map(({ line, direction }) => [line.symbol, direction])).toEqual([
+            ["6", "Jelitkowo"],
+            ["12", "Wrzeszcz"],
+            ["N1", "Łostowice"],
         ]);
     });
 });

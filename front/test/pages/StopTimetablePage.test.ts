@@ -106,10 +106,13 @@ describe("StopTimetablePage", () => {
         expect(atLine.wrapper.findComponent({ name: "StopDestinations" }).exists()).toBe(false);
     });
 
-    it("tells the layout which stop it loaded, so the breadcrumbs can name it", async () => {
+    it("tells the layout which stop it loaded and its tracks, so it can name the stop and list its lines", async () => {
         const { wrapper } = await mountPage("/trojmiasto/timetable/stops/s1");
 
         expect(wrapper.emitted("stop")).toEqual([[stop]]);
+        expect(wrapper.emitted("tracks")).toEqual([
+            ["s1", [expect.objectContaining({ id: "t8" }), expect.objectContaining({ id: "t6" })]],
+        ]);
     });
 
     it("shows a stop's day of all lines, today without a date", async () => {
