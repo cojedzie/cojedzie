@@ -38,8 +38,10 @@ onMounted(() => {
 <style scoped>
 @reference "@styles/tailwind.css";
 
+/* down to the footer at least, so a page can fill the window */
 .main {
     display: flex;
+    flex: 1;
 
     /* the fixed bottom bar covers the end of the page otherwise */
     &.with-bottom-bar {

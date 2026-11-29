@@ -109,7 +109,7 @@ function switchProvider(id: string) {
         display: flex;
         align-items: center;
         gap: --spacing(4);
-        min-block-size: --spacing(12);
+        min-block-size: var(--app-header-height);
     }
 
     & .logo {

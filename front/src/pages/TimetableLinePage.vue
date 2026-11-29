@@ -12,13 +12,16 @@
             <div class="direction">
                 <track-direction-switch v-model="track" :tracks="found.tracks" />
             </div>
-            <track-stop-rail :track="track" :current="stopId" />
+            <!-- a long route scrolls on its own next to the timetable, see `.stops` -->
+            <div ref="stops" class="stops">
+                <track-stop-rail :track="track" :current="stopId" />
+            </div>
         </section>
     </article>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import api from "@/api";
@@ -106,19 +109,61 @@ const track = computed({
         }
     },
 });
+
+// a route shown anew (a line loaded, another direction) starts at the open stop, when it scrolls on its own and the
+// stop is out of sight; only the route's box scrolls, never the page
+const stops = useTemplateRef<HTMLElement>("stops");
+watch(
+    () => track.value?.id,
+    async () => {
+        await nextTick();
+
+        const box = stops.value;
+        const current = box?.querySelector("[aria-current=page]");
+
+        if (!box || !current || box.scrollHeight <= box.clientHeight) {
+            return;
+        }
+
+        const shown = box.getBoundingClientRect();
+        const stop = current.getBoundingClientRect();
+
+        if (stop.top < shown.top || stop.bottom > shown.bottom) {
+            box.scrollTop += stop.top - shown.top - (shown.height - stop.height) / 2;
+        }
+    },
+);
 </script>
 
 <style scoped>
 @reference "@styles/tailwind.css";
 
+/*
+ * from md the route fits the height it is given next to the timetable, down to the direction switch: its stops
+ * scroll on their own, so picking one never needs the page scrolled
+ */
 .line-page {
     @apply section-surface;
+
+    @variant md {
+        display: flex;
+        flex-direction: column;
+        min-block-size: 0;
+    }
 }
 
 .route {
     display: flex;
     flex-direction: column;
     gap: --spacing(3);
+    min-block-size: 0;
+}
+
+.stops {
+    @variant md {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
 }
 
 .route-title {
