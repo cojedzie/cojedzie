@@ -91,6 +91,12 @@ final readonly class StopContext implements Context
         $this->search(['name' => $name, 'embed' => 'destinations']);
     }
 
+    #[When('I search for stops named :name with main destinations')]
+    public function iSearchForStopsNamedWithMainDestinations(string $name): void
+    {
+        $this->search(['name' => $name, 'embed' => 'destinations', 'destinations' => 'main']);
+    }
+
     #[When('I list stops named :name with destinations')]
     public function iListStopsNamedWithDestinations(string $name): void
     {
@@ -104,6 +110,12 @@ final readonly class StopContext implements Context
     public function iLookUpStop(string $id): void
     {
         $this->client->get(sprintf('/api/v1/%s/stops/%s', TestProvider::IDENTIFIER, $id));
+    }
+
+    #[When('I look up stop :id with main destinations')]
+    public function iLookUpStopWithMainDestinations(string $id): void
+    {
+        $this->client->get(sprintf('/api/v1/%s/stops/%s', TestProvider::IDENTIFIER, $id), ['destinations' => 'main']);
     }
 
     #[When('I search for stops whose name begins with :prefix')]

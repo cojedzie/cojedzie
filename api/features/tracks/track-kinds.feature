@@ -42,6 +42,25 @@ Feature: Track kinds
       | oliwa-01         | 6     |
       | brama-oliwska-01 | 6     |
 
+  Scenario: Main destinations leave out the shortened runs of a line
+    When I look up stop "brama-wyzynna-01" with main destinations
+    Then stop "brama-wyzynna-01" should have destinations:
+      | destination | lines |
+      | oliwa-01    | 6     |
+
+  Scenario: A line without a main track through a stop keeps the destinations of its other tracks
+    Given there are stops:
+      | id          | name     | variant |
+      | zabianka-01 | Zabianka | 01      |
+    And there are tracks:
+      | line | kind | stops                         |
+      | 8    | side | brama-wyzynna-01, zabianka-01 |
+    When I search for stops named "Brama Wyżynna" with main destinations
+    Then stop "brama-wyzynna-01" should have destinations:
+      | destination | lines |
+      | oliwa-01    | 6     |
+      | zabianka-01 | 8     |
+
   Scenario: Trips of a depot run are not in the timetable
     Given there are timetable entries:
       | line | stop             | departure        | display   | kind          |

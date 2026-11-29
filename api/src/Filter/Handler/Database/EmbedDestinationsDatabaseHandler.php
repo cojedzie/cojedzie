@@ -25,12 +25,16 @@ use App\DataConverter\Converter;
 use App\Dto\Destination;
 use App\Dto\Dto;
 use App\Dto\Stop;
+use App\Dto\TrackKind;
 use App\Entity\LineEntity;
 use App\Entity\TrackEntity;
 use App\Entity\TrackStopEntity;
 use App\Event\HandleDatabaseRequirementEvent;
 use App\Event\PostProcessEvent;
 use App\Filter\Handler\PostProcessingHandler;
+use App\Filter\Requirement\DestinationTracks;
+use App\Filter\Requirement\EmbedDestinations;
+use App\Filter\Requirement\Requirement;
 use App\Filter\Requirement\TrackKindConstraint;
 use App\Filter\Requirement\ValidityConstraint;
 use App\Service\IdUtils;
@@ -94,6 +98,7 @@ class EmbedDestinationsDatabaseHandler implements PostProcessingHandler
         ));
 
         $tracks = $builder->getQuery()->execute();
+        $choose = self::tracksChooser($event->getRequirement());
 
         $destinations = $tracks
             |> c\flatMap(fn (TrackEntity $track) => $track->getStopsInTrack()
@@ -104,6 +109,7 @@ class EmbedDestinationsDatabaseHandler implements PostProcessingHandler
             |> c\groupBy(fn (array $entry) => $entry['stop'])
             |> c\map(fn (Seq $entries) => $entries
                 |> c\map(fn (array $entry) => $entry['track'])
+                |> $choose
                 |> c\groupBy(fn (TrackEntity $track) => $track->getFinal()->getStop()->getId())
                 |> c\map(fn (Seq $tracks) => Destination::createFromArray([
                     'stop'  => $this->converter->convert(($tracks |> c\first())->getFinal()->getStop(), Dto::class),
@@ -117,5 +123,27 @@ class EmbedDestinationsDatabaseHandler implements PostProcessingHandler
         foreach ($event->getData() as $stop) {
             $stop->setDestinations($destinations->get($this->id->generate($provider, $stop->getId()), new Seq()));
         }
+    }
+
+    /**
+     * Picks the tracks through a stop its destinations come from.
+     *
+     * @return \Closure(Seq<TrackEntity>): Seq<TrackEntity>
+     */
+    private static function tracksChooser(Requirement $embed): \Closure
+    {
+        $tracks = $embed instanceof EmbedDestinations ? $embed->tracks : DestinationTracks::All;
+
+        return match ($tracks) {
+            DestinationTracks::All  => fn (Seq $tracks) => $tracks,
+            // each line by its main tracks, or by its other ones when none of them runs through the stop
+            DestinationTracks::Main => fn (Seq $tracks) => $tracks
+                |> c\groupBy(fn (TrackEntity $track) => $track->getLine()->getId())
+                |> c\flatMap(function (Seq $tracks) {
+                    $main = $tracks |> c\filter(fn (TrackEntity $track) => $track->getKind() === TrackKind::Main);
+
+                    return $main->isEmpty() ? $tracks : $main;
+                }),
+        };
     }
 }
