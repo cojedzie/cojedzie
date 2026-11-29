@@ -109,6 +109,12 @@ describe("StopTimetablePage", () => {
     it("tells the layout which stop it loaded and its tracks, so it can name the stop and list its lines", async () => {
         const { wrapper } = await mountPage("/trojmiasto/timetable/stops/s1");
 
+        // the layout lists the stop's main destinations under its name
+        expect(get).toHaveBeenCalledWith(
+            "v1_stop_details",
+            expect.objectContaining({ params: { stop: "s1" }, query: { destinations: "main" } }),
+        );
+
         expect(wrapper.emitted("stop")).toEqual([[stop]]);
         expect(wrapper.emitted("tracks")).toEqual([
             ["s1", [expect.objectContaining({ id: "t8" }), expect.objectContaining({ id: "t6" })]],

@@ -27,18 +27,26 @@ vi.mock("@/composables/useService", () => ({ default: () => ({ getTracksForDesti
 const stub = (name: string, template = "<div><slot /></div>") =>
     defineComponent({ name, props: ["stop", "line", "tracks", "modelValue", "type", "variant"], template });
 
+// the stop's details, with every destination; undefined while they load
+const details = ref<typeof stop>();
+
 describe("StopDetailsDialog", () => {
     beforeEach(() => {
+        details.value = undefined;
         useDataFromEndpoint.mockReset();
         getTracksForDestination.mockReset();
-        useDataFromEndpoint.mockReturnValue({
-            data: ref([
-                { track: { line: line("a", "6") } },
-                { track: { line: line("b", "8") } },
-                { track: { line: line("c", "6") } },
-            ]),
-            status: ref("success"),
-        });
+        useDataFromEndpoint.mockImplementation((endpoint: string) =>
+            endpoint === "v1_stop_tracks"
+                ? {
+                      data: ref([
+                          { track: { line: line("a", "6") } },
+                          { track: { line: line("b", "8") } },
+                          { track: { line: line("c", "6") } },
+                      ]),
+                      status: ref("success"),
+                  }
+                : { data: ref(details.value), status: ref("success") },
+        );
     });
 
     const mountDialog = () =>
@@ -79,6 +87,28 @@ describe("StopDetailsDialog", () => {
 
         expect(getTracksForDestination).toHaveBeenCalledWith(stop, stop.destinations[0].stop);
         expect(wrapper.find(".picker").exists()).toBe(true);
+    });
+
+    it("lists every destination of the stop from its details, the stop's own ones until they load", () => {
+        details.value = {
+            ...stop,
+            destinations: [
+                ...stop.destinations,
+                {
+                    stop: { id: "3", name: "Brama Oliwska", location: { lat: 54.4, lng: 18.6 } },
+                    lines: [line("a", "6")],
+                },
+            ],
+        };
+
+        expect(mountDialog().findAll(".destination")).toHaveLength(2);
+        expect(useDataFromEndpoint).toHaveBeenCalledWith(
+            "v1_stop_details",
+            expect.objectContaining({ params: { stop: "1" } }),
+        );
+
+        details.value = undefined;
+        expect(mountDialog().findAll(".destination")).toHaveLength(1);
     });
 
     it("links to the stop's timetable", () => {

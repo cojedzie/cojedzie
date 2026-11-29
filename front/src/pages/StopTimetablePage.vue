@@ -102,7 +102,8 @@ watch(
         }
 
         const [details, stopTracks] = await Promise.all([
-            api.get("v1_stop_details", { version: "^1.2", params: { stop: id } }),
+            // the header lists only the main destinations, like the stop lists
+            api.get("v1_stop_details", { version: "^1.2", params: { stop: id }, query: { destinations: "main" } }),
             fetchStopTracks(api, id),
         ]);
 

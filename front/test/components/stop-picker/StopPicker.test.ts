@@ -68,7 +68,7 @@ describe("StopPicker", () => {
 
         expect(get).toHaveBeenCalledWith(
             "v1_stop_group_list",
-            expect.objectContaining({ query: { name: "Bra", embed: "destinations" } }),
+            expect.objectContaining({ query: { name: "Bra", embed: "destinations", destinations: "main" } }),
         );
         expect(wrapper.find(".group h3").text()).toBe("Brama");
         expect(wrapper.findAll(".entry")).toHaveLength(2);

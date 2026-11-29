@@ -28,15 +28,15 @@ export type FoundStopGroup = {
 };
 
 /**
- * Searches stop groups by name, each stop with its destinations, as the departures page's stop picker and the
- * timetable search show them.
+ * Searches stop groups by name, each stop with the destinations of its lines' main tracks, as the departures page's
+ * stop picker and the timetable search show them.
  */
 export async function searchStopGroups(
     client: ApiClient<Endpoints, "provider">,
     name: string,
 ): Promise<FoundStopGroup[]> {
     const { data } = await client.get("v1_stop_group_list", {
-        query: { name, embed: "destinations" },
+        query: { name, embed: "destinations", destinations: "main" },
         version: "^1.0",
     });
 
