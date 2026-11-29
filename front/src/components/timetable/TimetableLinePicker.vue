@@ -112,7 +112,7 @@ const close = usePopupFocus(
     inline-size: --spacing(78);
     font-size: var(--text-sm);
     font-weight: normal;
-    line-height: var(--leading-tight);
+    line-height: 1;
 
     @variant max-md {
         inline-size: calc(100vw - --spacing(8));
@@ -139,6 +139,7 @@ const close = usePopupFocus(
     margin: 0;
     padding: 0;
     list-style: none;
+    gap: --spacing(0.5);
 
     & li {
         display: grid;
@@ -153,21 +154,17 @@ const close = usePopupFocus(
     }
 }
 
-/* a 44px tap target on a phone, a control's height from md */
+/* compact rows in bold, set apart by the list's gap */
 .row {
     display: flex;
     align-items: center;
     gap: --spacing(2.5);
-    min-block-size: --spacing(11);
     /* directions wrapped onto several lines keep off the highlight's edges */
     padding: --spacing(1.5) --spacing(2);
     border-radius: var(--radius-sm);
     color: var(--color-body);
     text-decoration: none;
-
-    @variant md {
-        min-block-size: var(--control-height-lg);
-    }
+    font-weight: bold;
 
     &:is(:hover, :focus-visible) {
         background: var(--color-hover);
@@ -175,12 +172,12 @@ const close = usePopupFocus(
         text-decoration: none;
     }
 
-    &[aria-current="page"] {
-        background: var(--color-hover-primary);
+    &.all {
+        min-block-size: --spacing(8);
     }
 
-    &.all {
-        color: var(--color-primary);
+    &[aria-current="page"] {
+        background: var(--color-hover-primary);
     }
 }
 
