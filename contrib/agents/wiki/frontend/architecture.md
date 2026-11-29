@@ -336,7 +336,7 @@ renders the same component in the same view without remounting it). It fetches t
 (`fetchLine`, after the provider's details, dropping a late answer for a previous line) and leaves naming the line to
 the section's `h1`; while loading it is `aria-busy`, with a spinner only until something is shown: the previous line's
 route stays, dimmed, while the next line loads, so the page keeps its height. It says "Nie znaleziono linii." (404), "Ta linia
-nie ma żadnej trasy." or "Nie udało się wczytać linii." instead of the route: a "Trasa" heading (`h2`), the direction switch
+nie ma żadnej trasy." or "Nie udało się wczytać linii." instead of the route (a section named "Trasa" by `aria-label`, without a heading of its own): the direction switch
 and the rail. The track shown is `chooseTrack` of `?track=` and the open stop (`route.params.stop`); picking one in
 `TrackDirectionSwitch` `replace`s
 `?track=`, so trying directions adds no history entries, and an unknown one stays in the URL. `TrackStopRail` gets the

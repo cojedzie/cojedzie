@@ -140,9 +140,9 @@ describe("the line page", () => {
     it("heads the page with the line and offers its main tracks by where they go", async () => {
         const { wrapper } = await mountSection("/trojmiasto/timetable/lines/l6");
 
-        // the section's heading names the line, the page heads its route
+        // the section's heading names the line, the page names its route for screen readers only
         expect(wrapper.find("h1").text()).toBe("Rozkład linii 6");
-        expect(wrapper.findComponent(TimetableLinePage).find("h2").text()).toBe("Trasa");
+        expect(wrapper.findComponent(TimetableLinePage).find("section").attributes("aria-label")).toBe("Trasa");
         expect(segments(wrapper)).toEqual(["Łostowice", "Jelitkowo"]);
         expect(requests("v1_line_details")).toHaveLength(1);
         expect(requests("v1_track_list")).toHaveLength(1);

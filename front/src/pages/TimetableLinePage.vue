@@ -7,8 +7,7 @@
         <p v-else-if="failed" class="message">Nie udało się wczytać linii.</p>
         <p v-else-if="!found" class="message">Nie znaleziono linii.</p>
         <p v-else-if="found.tracks.length === 0" class="message">Ta linia nie ma żadnej trasy.</p>
-        <section v-else-if="track" class="route" aria-labelledby="line-route">
-            <h2 id="line-route" class="route-title">Trasa</h2>
+        <section v-else-if="track" class="route" aria-label="Trasa">
             <div class="direction">
                 <track-direction-switch v-model="track" :tracks="found.tracks" />
             </div>
@@ -164,14 +163,6 @@ watch(
         overflow-y: auto;
         overscroll-behavior: contain;
     }
-}
-
-.route-title {
-    @apply ui-section-header;
-
-    margin: 0;
-    padding-inline: 0;
-    font-weight: var(--font-weight-medium);
 }
 
 /* the switch keeps to one row: its directions shorten, it doesn't widen the page */
