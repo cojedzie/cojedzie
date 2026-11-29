@@ -153,7 +153,7 @@ const wholeStop = computed((): RouteLocationRaw => ({
 .heading {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     gap: --spacing(3);
     margin: 0;
     font-size: var(--text-2xl);
