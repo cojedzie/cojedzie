@@ -259,7 +259,7 @@ const type = computed(() => getStopType(props.stop));
 .timetable-link {
     display: inline-flex;
     gap: --spacing(1);
-    align-items: center;
+    align-items: baseline;
     align-self: flex-start;
     margin-block-start: --spacing(3);
 }
