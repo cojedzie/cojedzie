@@ -2,7 +2,6 @@
     <button
         ref="button"
         class="btn btn-action settings-button"
-        :class="size"
         aria-haspopup="dialog"
         :aria-expanded="open ? 'true' : 'false'"
         @click="open = !open"
@@ -40,8 +39,6 @@ defineOptions({ name: "UiSectionSettings" });
 defineProps({
     label: { type: String, default: "ustawienia" },
     placement: { type: String as PropType<FloatingPlacement>, default: "left-start" },
-    /** `large` is a 44px tap target on a phone and a control's height from md, for a gear outside a section's header */
-    size: { type: String as PropType<"normal" | "large">, default: "normal" },
 });
 
 defineSlots<{ default?: () => unknown }>();
@@ -56,20 +53,3 @@ const close = usePopupFocus(
     () => button.value,
 );
 </script>
-
-<style scoped>
-@reference "@styles/tailwind.css";
-
-.settings-button.large {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-inline-size: --spacing(11);
-    min-block-size: --spacing(11);
-
-    @variant md {
-        min-inline-size: var(--control-height-lg);
-        min-block-size: var(--control-height-lg);
-    }
-}
-</style>

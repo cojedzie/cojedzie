@@ -1,28 +1,28 @@
 <template>
-    <section ref="root" class="stop-timetable" aria-label="Rozkład jazdy" :aria-busy="loading ? 'true' : undefined">
-        <div class="heading">
-            <h2 class="title">Godziny odjazdów</h2>
-            <ui-date-picker v-model="date" v-bind="picker" class="picker" />
-            <!-- how the day is shown is set once and kept, so it waits behind the gear, out of the way of the day; the
-                 gear is placed by a box of its own, as its dialog is teleported and makes it two nodes -->
-            <div class="gear">
-                <ui-section-settings label="Ustawienia rozkładu" placement="bottom-end" size="large">
-                    <div class="settings">
-                        <div class="field">
-                            <span class="field-name" aria-hidden="true">Widok</span>
-                            <ui-toggle-group v-model="view" :options="views" label="Widok" size="small" />
-                        </div>
-                        <div v-if="!lineFixed" class="field">
-                            <span class="field-name" aria-hidden="true">Grupowanie</span>
-                            <ui-toggle-group v-model="grouping" :options="groupings" label="Grupowanie" size="small" />
-                        </div>
+    <ui-section title="Godziny odjazdów" aria-label="Rozkład jazdy" :aria-busy="loading ? 'true' : undefined">
+        <template #actions>
+            <!-- the day next to the heading from md; a phone has no room for it there -->
+            <ui-date-picker v-if="desktop" v-model="date" v-bind="picker" />
+            <!-- how the day is shown is set once and kept, so it waits behind the gear, out of the way of the day -->
+            <ui-section-settings label="Ustawienia rozkładu" placement="bottom-end">
+                <div class="settings">
+                    <div class="field">
+                        <span class="field-name" aria-hidden="true">Widok</span>
+                        <ui-toggle-group v-model="view" :options="views" label="Widok" size="small" />
                     </div>
-                </ui-section-settings>
-            </div>
-        </div>
+                    <div v-if="!lineFixed" class="field">
+                        <span class="field-name" aria-hidden="true">Grupowanie</span>
+                        <ui-toggle-group v-model="grouping" :options="groupings" label="Grupowanie" size="small" />
+                    </div>
+                </div>
+            </ui-section-settings>
+        </template>
+
+        <!-- on a phone the day comes first under the heading, across the whole width -->
+        <ui-date-picker v-if="!desktop" v-model="date" v-bind="picker" class="picker" />
 
         <!-- the day shown before stays, dimmed, while the next loads -->
-        <div class="day" :class="{ busy: loading }">
+        <div ref="root" class="day" :class="{ busy: loading }">
             <p v-if="loading && departures.length === 0" class="empty">Wczytywanie rozkładu…</p>
             <p v-else-if="departures.length === 0" class="empty">Brak odjazdów w wybranym dniu</p>
             <timetable-list-per-line
@@ -42,11 +42,12 @@
             />
             <timetable-hours-combined v-else :rows="shown.rows" :nearest="nearest" />
         </div>
-    </section>
+    </ui-section>
 </template>
 
 <script lang="ts" setup>
 import { computed, nextTick, useTemplateRef, watch } from "vue";
+import { useMediaQuery } from "@vueuse/core";
 import type { Departure, TimetableRange } from "@/model";
 import {
     buildCombinedTimetable,
@@ -62,6 +63,7 @@ import TimetableHoursPerLine from "@/components/timetable/TimetableHoursPerLine.
 import TimetableListCombined from "@/components/timetable/TimetableListCombined.vue";
 import TimetableListPerLine from "@/components/timetable/TimetableListPerLine.vue";
 import UiDatePicker from "@/components/ui/UiDatePicker.vue";
+import UiSection from "@/components/ui/UiSection.vue";
 import UiSectionSettings from "@/components/ui/UiSectionSettings.vue";
 import UiToggleGroup from "@/components/ui/UiToggleGroup.vue";
 
@@ -92,6 +94,7 @@ const view = defineModel<StopTimetableView>("view", { default: "list" });
 const grouping = defineModel<StopTimetableGrouping>("grouping", { default: "line" });
 
 // the date sits next to the heading, small and plain, so it doesn't outweigh it
+const desktop = useMediaQuery("(min-width: 768px)");
 const picker = computed(() => ({ size: "small", min: props.range?.from, max: props.range?.to }) as const);
 
 const views: UiToggleGroupOption<StopTimetableView>[] = [
@@ -166,52 +169,10 @@ watch([view, grouping], scrollToNearest);
     transition: opacity var(--duration-normal) var(--ease-in-out);
 }
 
-/* the heading and the gear over a line, the day next to them, or on a phone under them across the whole width */
-.heading {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-        "title gear"
-        "picker picker";
-    align-items: center;
-    gap: --spacing(2);
-
-    /* the line under the heading's row alone, whichever the row holds */
-    &::after {
-        content: "";
-        grid-row: 1;
-        grid-column: 1 / -1;
-        align-self: end;
-        border-block-end: 2px solid var(--color-darker);
-        pointer-events: none;
-    }
-
-    @variant md {
-        grid-template-columns: 1fr auto auto;
-        grid-template-areas: "title picker gear";
-    }
-}
-
-/* the heading's row keeps clear of its line */
-.title {
-    grid-area: title;
-    margin: 0 0 --spacing(1.5);
-    font-size: var(--text-lg);
-    font-weight: var(--font-weight-medium);
-}
-
+/* on a phone, across the whole width under the heading */
 .picker {
-    grid-area: picker;
-
-    /* next to the heading from md, under its line on a phone */
-    @variant md {
-        margin-block-end: --spacing(1.5);
-    }
-}
-
-.gear {
-    grid-area: gear;
-    margin-block-end: --spacing(1.5);
+    inline-size: 100%;
+    margin-block-end: --spacing(2);
 }
 
 /* the names and the switches in two columns: the switches share a width, so their edges line up */

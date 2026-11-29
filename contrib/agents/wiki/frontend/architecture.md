@@ -66,9 +66,10 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   real data, where side tracks often end at a main track's destination).
   Non-passenger tracks never come from the API (ADR 0031), so nothing filters them. Tests: `test/timetable/`.
 - `components/timetable/` — the timetable's views (#146), thin over the builders of `src/timetable`: `StopTimetable`
-  puts them together for a stop's day: a heading row "Godziny odjazdów" (`h2`) with the date picker (`v-model:date`, limited
-  to `range`; on a phone under the row, across the width) and a gear "Ustawienia rozkładu" (`UiSectionSettings`,
-  `size="large"`) whose dialog holds how the day is shown, as it is set once and kept: "Widok" (`v-model:view`,
+  puts them together for a stop's day in a `UiSection` "Godziny odjazdów" (no icon, like every section of the
+  timetable's pages: they add nothing there), its actions the date picker (`v-model:date`, small, limited to `range`; on a phone, where the
+  header has no room for it, under the header across the width, placed by `useMediaQuery`) and a gear "Ustawienia
+  rozkładu" (`UiSectionSettings`) whose dialog holds how the day is shown, as it is set once and kept: "Widok" (`v-model:view`,
   `list` / `hours`) and "Grupowanie" (`v-model:grouping`, `line` / `combined`, hidden with `lineFixed`, where a line
   shows per line), small toggle groups in settings rows. Then the loading and empty-day messages, and only
   the shown view built (one computed). With `loading` the departures given stay shown, dimmed and `aria-busy`, until
@@ -147,8 +148,7 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   `UiSectionSettings` is the gear button for `#actions`: it opens its slot in a `UiDialog` anchored to itself,
   teleported to `#popups` and labelled with the gear's `label`. As the dialog is at the end of the page, opening it
   focuses its first control, and Escape closes it and focuses the gear again (`usePopupFocus`, shared by the popups a
-  button opens: the direction switch's menu, the heading's line picker). `size="large"` makes the gear a 44px
-  tap target on a phone, for a gear outside a section's header (the stop timetable's). Having two roots, it takes no
+  button opens: the direction switch's menu, the heading's line picker). Having two roots, it takes no
   class: a parent places it in a box of its own. Stories: `Ui/Section`, `Ui/Section/Settings`.
 - `components/ui/UiToggleGroup.vue` — one of a few options side by side (`v-model`, `options` of `{ value, label,
   icon? }`, `label` for screen readers, `variant` `normal`/`primary`, `size` `small`/`normal`/`large`): a
@@ -347,7 +347,8 @@ below) down to the direction switch, and the rail scrolls in a box of its own (`
 page scroll to reach a stop. A route shown anew (a line loaded, another direction) scrolls that box, never the page, to the open stop when it
 is out of sight.
 
-The search (`pages/TimetableStartPage.vue`, "Rozkłady jazdy") has one field, "Przystanek lub linia", and one 400 ms
+The search (`pages/TimetableStartPage.vue`) is a stack of `UiSection`s, so its headers look like the departures page's
+and the stop timetable's: "Rozkłady jazdy" has one field, "Przystanek lub linia", and one 400 ms
 debounce per change of it. Its "Linie" section, above the stops, finds lines whose symbol starts with the query (the
 API's case-insensitive prefix, so "n1" finds N1) from one character and lists their main tracks, one row each,
 "`LineSymbol` Lawendowe Wzgórze → Strzyża PKM" (`trackEndsLabel`: the track's `origin` → `destination`, only
@@ -372,7 +373,7 @@ default it adds the stop to the departures board's selection. It is hidden while
 the results pushes the stop it opens to the history, shared with the departures page (`remember`); one in the recent
 stops doesn't, as on the departures page, so the list doesn't reorder under the rider, who on a wide screen still sees
 it next to the opened stop. Deep links and `StopDetailsDialog` don't record either. The lists look like `StopPicker`'s
-through `@utility list-header` (a group's heading bar) and `@utility stop-entry-list` (rows of `StopPickerEntry`). The
+through `@utility list-header` (a stop group's heading bar, inside the section) and `@utility stop-entry-list` (rows of `StopPickerEntry`). The
 open stop (the route's `:stop`, where the router's exact-active match wouldn't see it) gets
 `aria-current="page"` on its link, and its row the background of a current row elsewhere (`--color-hover-primary`): `stop-entry-list` highlights a row holding `[aria-current="page"]`, so the history's rows get
 it without the page styling inside `StopPickerHistory` (ADR 0036).
