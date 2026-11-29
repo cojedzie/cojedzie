@@ -212,8 +212,8 @@ describe("TimetablePage's search", () => {
     it("shows the recent stops below three characters, opening them without reordering", async () => {
         const { wrapper, router, history } = await mountSection("/trojmiasto/timetable", [bramka, bramaUp]);
 
-        const recent = () => wrapper.find("section[aria-label=Przystanki]");
-        expect(recent().find("h3").text()).toBe("Ostatnio wybierane");
+        const recent = () => wrapper.find("section[aria-label='Ostatnio wybierane']");
+        expect(recent().find("h2").text()).toBe("Ostatnio wybierane");
         expect(
             recent()
                 .findAll(".entry")
@@ -221,7 +221,7 @@ describe("TimetablePage's search", () => {
         ).toEqual(["Bramka 01", "Brama Wyżynna 01"]);
 
         await type(wrapper, "Br");
-        expect(recent().find("h3").text()).toBe("Ostatnio wybierane");
+        expect(recent().find("h2").text()).toBe("Ostatnio wybierane");
 
         await recent().findAll(".entry a")[1].trigger("click");
         await flushPromises();
@@ -256,7 +256,7 @@ describe("TimetablePage's search", () => {
 
         await type(wrapper, "Xyz");
 
-        expect(wrapper.find("section[aria-label=Przystanki]").text()).toBe("Brak przystanków dla „Xyz”");
+        expect(wrapper.find("section[aria-label=Przystanki] .message").text()).toBe("Brak przystanków dla „Xyz”");
     });
 
     it("drops a late answer to an older query", async () => {
@@ -301,7 +301,7 @@ describe("TimetablePage's search", () => {
     it("marks the open stop current in the recent stops, also at a line's stop", async () => {
         const { wrapper } = await mountSection("/trojmiasto/timetable/lines/l1/stops/s1", [bramka, bramaUp]);
 
-        const links = wrapper.findAll("section[aria-label=Przystanki] .entry a");
+        const links = wrapper.findAll("section[aria-label='Ostatnio wybierane'] .entry a");
         expect(links.map(link => link.attributes("href"))).toEqual([
             "/trojmiasto/timetable/stops/s3",
             "/trojmiasto/timetable/stops/s1",
@@ -337,7 +337,7 @@ describe("TimetablePage's search", () => {
         ]);
         expect(wrapper.findAll("section[aria-label]").map(section => section.attributes("aria-label"))).toEqual([
             "Linie",
-            "Przystanki",
+            "Ostatnio wybierane",
         ]);
 
         await found.findAll("a")[1].trigger("click");

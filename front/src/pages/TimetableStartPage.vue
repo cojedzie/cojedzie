@@ -1,16 +1,18 @@
 <template>
-    <ui-section icon="calendar" title="Rozkłady jazdy">
-        <input
-            class="form-control form-control--framed"
-            type="search"
-            :value="query"
-            placeholder="Przystanek lub linia"
-            aria-label="Przystanek lub linia"
-            @input="query = ($event.target as HTMLInputElement).value"
-        />
+    <!-- the search, the lines found and the stops, recent or found, each a section of its own -->
+    <div class="timetable-start">
+        <ui-section title="Rozkłady jazdy">
+            <input
+                class="form-control form-control--framed"
+                type="search"
+                :value="query"
+                placeholder="Przystanek lub linia"
+                aria-label="Przystanek lub linia"
+                @input="query = ($event.target as HTMLInputElement).value"
+            />
+        </ui-section>
 
-        <section v-if="lines.length > 0" class="lines" aria-label="Linie">
-            <h3 class="heading">Linie</h3>
+        <ui-section v-if="lines.length > 0" title="Linie" aria-label="Linie">
             <ul class="line-tracks">
                 <li v-for="row in lines" :key="row.track?.id ?? row.line.id">
                     <component :is="hasLinePage ? RouterLink : 'div'" v-bind="lineLink(row)" class="line-track">
@@ -19,11 +21,14 @@
                     </component>
                 </li>
             </ul>
-        </section>
+        </ui-section>
 
-        <section v-if="query.length >= MIN_STOP_QUERY || history.all.length > 0" class="stops" aria-label="Przystanki">
+        <ui-section
+            v-if="query.length >= MIN_STOP_QUERY || history.all.length > 0"
+            :title="stopsTitle"
+            :aria-label="stopsTitle"
+        >
             <template v-if="query.length < MIN_STOP_QUERY">
-                <h3 class="heading">Ostatnio wybierane</h3>
                 <stop-picker-history>
                     <template #primary-action="{ stop }">
                         <timetable-stop-link :stop="stop" />
@@ -48,12 +53,12 @@
                     </li>
                 </ul>
             </div>
-        </section>
-    </ui-section>
+        </ui-section>
+    </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import api from "@/api";
 import { useHistoryStore } from "@/stores/history";
@@ -149,6 +154,9 @@ onBeforeUnmount(() => clearTimeout(timeout));
 
 // a found track opens its line's page on it, a line without a main track the page alone; a router without the page
 // (Storybook's, a test's) gets the rows without links
+// the stops chosen before until a stop is searched for, then the stops found
+const stopsTitle = computed(() => (query.value.length < MIN_STOP_QUERY ? "Ostatnio wybierane" : "Przystanki"));
+
 const hasLinePage = router.hasRoute("timetable-line");
 
 function lineLink({ line, track }: LineTrack) {
@@ -162,11 +170,6 @@ function lineLink({ line, track }: LineTrack) {
 
 <style scoped>
 @reference "@styles/tailwind.css";
-
-.lines,
-.stops {
-    margin-block-start: --spacing(4);
-}
 
 .line-tracks {
     @apply list-underlined;
