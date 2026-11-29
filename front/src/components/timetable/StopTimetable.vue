@@ -134,16 +134,28 @@ const shown = computed(() => {
         : { kind: "hours-combined" as const, rows: buildCombinedTimetable(departures, date.value, timeZone) };
 });
 
-// a view shown anew (the day loaded, another view picked) starts at the current time; a minute passing doesn't scroll
+// the first day shown and a view picked start at the current time; another stop, line or day keeps the page where
+// the reader left it, and so does a minute passing
 const root = useTemplateRef<HTMLElement>("root");
+const scrollToNearest = async () => {
+    await nextTick();
+    root.value?.querySelector("[data-nearest]")?.scrollIntoView({ block: "center" });
+};
+
+let shownOnce = false;
 watch(
     shown,
-    async () => {
-        await nextTick();
-        root.value?.querySelector("[data-nearest]")?.scrollIntoView({ block: "center" });
+    () => {
+        if (shownOnce || props.loading) {
+            return;
+        }
+
+        shownOnce = true;
+        void scrollToNearest();
     },
     { immediate: true },
 );
+watch([view, grouping], scrollToNearest);
 </script>
 
 <style scoped>

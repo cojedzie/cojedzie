@@ -121,6 +121,22 @@ describe("StopTimetable", () => {
         expect(scrolled.mock.contexts).toEqual([nearest.element]);
     });
 
+    it("scrolls to it again when a view is picked, but not when another day or stop is shown", async () => {
+        const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+        const wrapper = mountTimetable({ now });
+        await nextTick();
+        scrolled.mockClear();
+
+        await wrapper.setProps({ loading: true });
+        await wrapper.setProps({ departures: [...liveDay], loading: false });
+        await nextTick();
+        expect(scrolled).not.toHaveBeenCalled();
+
+        await wrapper.setProps({ view: "hours" });
+        await nextTick();
+        expect(scrolled.mock.contexts).toEqual([wrapper.find("[data-nearest]").element]);
+    });
+
     it("marks nothing on another day", () => {
         const wrapper = mountTimetable();
 
