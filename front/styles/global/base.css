@@ -25,6 +25,8 @@
 :root {
   /* height of the mobile bottom bar (AppBottomBar), without the safe area under it */
   --app-bottom-bar-height: 3rem;
+  /* height of the app's header (AppHeader), which sticks to the top of the page */
+  --app-header-height: 3rem;
 }
 
 html,

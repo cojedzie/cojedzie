@@ -203,7 +203,7 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
 
 `components/Application.vue` renders the shell around the routed page:
 
-- `AppHeader` (every page, sticky): logo linking to the provider's board (or `/` on the chooser), the
+- `AppHeader` (every page, sticky, `--app-header-height` tall, `styles/global/base.css`, for what sticks under it): logo linking to the provider's board (or `/` on the chooser), the
   `ProviderSwitcher` chip and, from 768 px (`md`), the menu with a "Więcej" dropdown (`UiDialog`). The chip and the
   menu are shown only on routes with a `provider` param. The chip shows `selection.provider.name` once the details of
   the route's provider are loaded, the id from the URL until then. It gets a shadow (`app-header--stuck`) once it
@@ -323,7 +323,11 @@ emits `line` with the line it loaded, and the hint shows its symbol once it matc
 an open stop's timetable stands alone (the left column is hidden, whenever the route has a `:stop`); otherwise the left
 column does (the search, or the line page). The two columns load on their own, so the layout keeps them at least as
 tall as they were while anything in them is `aria-busy` (`useHeightWhileBusy`): otherwise, switching the line, the
-first column to arrive could be the shorter one, shorten the page for a moment and pull the scroll up for good.
+first column to arrive could be the shorter one, shorten the page for a moment and pull the scroll up for good. From
+`md` only the main view makes the page longer: the side view sits in a frame filling its column (`.side-frame`,
+absolutely placed, so it takes no room), in a pane that sticks under the app's header (`--app-header-height`), no
+taller than the column or the window, and scrolls what doesn't fit (`.side-pane`). The columns reach down to the footer
+at least (`main` fills the window, `Application.vue`), so next to a short page the pane has the window's height.
 
 The line page (`pages/TimetableLinePage.vue`) is the `side` view of `timetable-line` (`lines/:line`, which has no
 default view) and of `timetable-line-stop`, so the same instance stays on the left while its stops are opened (vue-router
@@ -336,7 +340,10 @@ and the rail. The track shown is `chooseTrack` of `?track=` and the open stop (`
 `TrackDirectionSwitch` `replace`s
 `?track=`, so trying directions adds no history entries, and an unknown one stays in the URL. `TrackStopRail` gets the
 open stop as `current`. Its links carry `?track=` and no `?date=`, so an opened stop starts at today, and the stop
-timetable page's chips keep `track` along harmlessly.
+timetable page's chips keep `track` along harmlessly. From `md` it fits the height the layout's side pane gives it (see
+below) down to the direction switch, and the rail scrolls in a box of its own (`.stops`): a long route never makes the
+page scroll to reach a stop. A route shown anew (a line loaded, another direction) scrolls that box, never the page, to the open stop when it
+is out of sight.
 
 The search (`pages/TimetableStartPage.vue`, "Rozkłady jazdy") has one field, "Przystanek lub linia", and one 400 ms
 debounce per change of it. Its "Linie" section, above the stops, finds lines whose symbol starts with the query (the

@@ -37,11 +37,17 @@
         </header>
         <div ref="columns" class="columns" :class="{ 'with-main': stopOpen }">
             <!-- the route's side view (the line page), otherwise the search, kept across routes with its query -->
+            <!-- from md the side view never makes the page longer: it fills the column the main view makes as tall as it
+                 needs, sticks under the app's header and scrolls on its own, see `.side` -->
             <div class="column side">
-                <router-view v-slot="{ Component }" name="side">
-                    <component :is="Component" v-if="Component" @line="line = $event" />
-                    <timetable-start-page v-else />
-                </router-view>
+                <div class="side-frame">
+                    <div class="side-pane">
+                        <router-view v-slot="{ Component }" name="side">
+                            <component :is="Component" v-if="Component" @line="line = $event" />
+                            <timetable-start-page v-else />
+                        </router-view>
+                    </div>
+                </div>
             </div>
             <div class="column main">
                 <router-view v-slot="{ Component }">
@@ -142,6 +148,8 @@ const wholeStop = computed((): RouteLocationRaw => ({
  */
 .timetable-page {
     @variant md {
+        display: flex;
+        flex-direction: column;
         padding-block-start: --spacing(2);
     }
 }
@@ -182,10 +190,15 @@ const wholeStop = computed((): RouteLocationRaw => ({
     font-size: var(--text-sm);
 }
 
+/* from md down to the footer at least, so the side view has the window's height to fill even next to a short page */
 .columns {
     display: flex;
     flex-wrap: wrap;
     margin-inline: calc(--spacing(4) * -1);
+
+    @variant md {
+        flex: 1;
+    }
 }
 
 .column {
@@ -193,9 +206,37 @@ const wholeStop = computed((): RouteLocationRaw => ({
     padding-inline: --spacing(4);
 }
 
+/*
+ * from md the side view takes no room of its own: the frame fills the column, as tall as the main view makes it, and
+ * the pane sticks in it under the app's header, no taller than the frame or the window, scrolling what doesn't fit
+ */
 .side {
     @variant md {
+        position: relative;
         inline-size: calc(100% / 3);
+    }
+}
+
+.side-frame {
+    @variant md {
+        position: absolute;
+        inset: 0 --spacing(4);
+    }
+}
+
+/* the pages' surfaces reach `--spacing(2)` past their box (`section-surface`): the pane makes room for that, or it
+   would always scroll */
+.side-pane {
+    @variant md {
+        position: sticky;
+        inset-block-start: calc(var(--app-header-height) + --spacing(4));
+        display: flex;
+        flex-direction: column;
+        max-block-size: min(calc(100% + --spacing(4)), calc(100dvh - var(--app-header-height) - --spacing(8)));
+        margin: calc(--spacing(2) * -1);
+        padding: --spacing(2);
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 }
 
