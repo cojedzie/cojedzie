@@ -280,6 +280,19 @@ describe("the line page", () => {
         expect(rail(wrapper).exists()).toBe(false);
     });
 
+    it("keeps the route shown, busy, while the next line loads, so the page doesn't shrink", async () => {
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/lines/l8");
+        get.mockImplementation((endpoint: string, options: { params?: { line?: string } }) =>
+            endpoint === "v1_line_details" ? new Promise(() => {}) : answer(endpoint, options),
+        );
+
+        await router.push("/trojmiasto/timetable/lines/l6");
+        await flushPromises();
+
+        expect(railStops(wrapper)).toEqual(["Wrzeszcz", "Jelitkowo przystanek końcowy"]);
+        expect(wrapper.find("[aria-busy=true]").exists()).toBe(true);
+    });
+
     it("is busy until the line arrives, and drops a late answer for the previous line", async () => {
         let answerSix: () => void = () => {};
         get.mockImplementation((endpoint: string, options: { params?: { line?: string } }) =>

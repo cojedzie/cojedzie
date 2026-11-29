@@ -1,6 +1,7 @@
 <template>
-    <article class="line-page" :aria-busy="loading ? 'true' : undefined">
-        <div v-if="loading" class="loading">
+    <!-- another line's route stays, dimmed, until the next one comes: the page keeps its height and its scroll -->
+    <article class="line-page" :class="{ busy: loading && settled }" :aria-busy="loading ? 'true' : undefined">
+        <div v-if="!settled" class="loading">
             <ui-icon icon="spinner" />
         </div>
         <p v-else-if="failed" class="message">Nie udało się wczytać linii.</p>
@@ -48,7 +49,10 @@ const ready = computed(() => provider.value?.id === providerId.value);
 
 /** The line and its tracks; `null` when there is no such line */
 const found = shallowRef<LineWithTracks | null>(null);
+/** A line is being fetched */
 const loading = ref(true);
+/** Something is shown: a line, or why there is none; it stays while the next line loads */
+const settled = ref(false);
 const failed = ref(false);
 
 watch(
@@ -62,9 +66,7 @@ watch(
             return;
         }
 
-        found.value = null;
         loading.value = true;
-        failed.value = false;
 
         if (!ready) {
             return;
@@ -75,6 +77,8 @@ watch(
 
             if (current) {
                 found.value = line;
+                failed.value = false;
+                settled.value = true;
                 loading.value = false;
 
                 if (line) {
@@ -85,6 +89,7 @@ watch(
             if (current) {
                 console.error("Failed to fetch the line", error);
                 failed.value = true;
+                settled.value = true;
                 loading.value = false;
             }
         }
@@ -133,6 +138,11 @@ const track = computed({
 .loading {
     padding: --spacing(6);
     text-align: center;
+}
+
+.busy {
+    opacity: var(--opacity-muted);
+    transition: opacity var(--duration-normal) var(--ease-in-out);
 }
 
 .message {

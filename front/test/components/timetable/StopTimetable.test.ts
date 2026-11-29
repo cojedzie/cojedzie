@@ -95,6 +95,14 @@ describe("StopTimetable", () => {
         expect(shown(wrapper)).toEqual([]);
     });
 
+    it("keeps the day shown, busy, while the next one loads, so the page doesn't shrink", () => {
+        const wrapper = mountTimetable({ loading: true });
+
+        expect(wrapper.find(".empty").exists()).toBe(false);
+        expect(shown(wrapper)).toHaveLength(1);
+        expect(wrapper.attributes("aria-busy")).toBe("true");
+    });
+
     it("says when the day has no departures", () => {
         const wrapper = mountTimetable({ departures: [] });
 

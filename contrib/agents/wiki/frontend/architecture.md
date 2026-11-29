@@ -70,8 +70,10 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   to `range`; on a phone under the row, across the width) and a gear "Ustawienia rozkładu" (`UiSectionSettings`,
   `size="large"`) whose dialog holds how the day is shown, as it is set once and kept: "Widok" (`v-model:view`,
   `list` / `hours`) and "Grupowanie" (`v-model:grouping`, `line` / `combined`, hidden with `lineFixed`, where a line
-  shows per line), small toggle groups in settings rows. Then the loading and empty-day messages (`loading`), and only
-  the shown view built (one computed); the
+  shows per line), small toggle groups in settings rows. Then the loading and empty-day messages, and only
+  the shown view built (one computed). With `loading` the departures given stay shown, dimmed and `aria-busy`, until
+  the next day comes (the page keeps the previous day meanwhile), and "Wczytywanie rozkładu…" only stands in for no
+  departures at all, so another line or day doesn't shrink the page under the reader's scroll; the
   page fetches the day and persists the choices (see [Timetable pages](#timetable-pages)). With `now` (the page passes
   it only for today) it marks the first run not gone yet (`nearestEntry` over the day sorted by planned time): each
   view sets `data-nearest` on that run's cell (prop `nearest`, a departure key) and `StopTimetable` scrolls it to the
@@ -319,13 +321,16 @@ default view); without one it says "Wybierz przystanek albo linię" on `timetabl
 linii" with the line's symbol on `timetable-line`, from `md` only. The layout doesn't fetch the line: the line page
 emits `line` with the line it loaded, and the hint shows its symbol once it matches the route's `:line`. On a phone
 an open stop's timetable stands alone (the left column is hidden, whenever the route has a `:stop`); otherwise the left
-column does (the search, or the line page).
+column does (the search, or the line page). The two columns load on their own, so the layout keeps them at least as
+tall as they were while anything in them is `aria-busy` (`useHeightWhileBusy`): otherwise, switching the line, the
+first column to arrive could be the shorter one, shorten the page for a moment and pull the scroll up for good.
 
 The line page (`pages/TimetableLinePage.vue`) is the `side` view of `timetable-line` (`lines/:line`, which has no
 default view) and of `timetable-line-stop`, so the same instance stays on the left while its stops are opened (vue-router
 renders the same component in the same view without remounting it). It fetches the line once per line
 (`fetchLine`, after the provider's details, dropping a late answer for a previous line) and leaves naming the line to
-the section's `h1`; while loading it is `aria-busy` with a spinner, and it says "Nie znaleziono linii." (404), "Ta linia
+the section's `h1`; while loading it is `aria-busy`, with a spinner only until something is shown: the previous line's
+route stays, dimmed, while the next line loads, so the page keeps its height. It says "Nie znaleziono linii." (404), "Ta linia
 nie ma żadnej trasy." or "Nie udało się wczytać linii." instead of the route: a "Trasa" heading (`h2`), the direction switch
 and the rail. The track shown is `chooseTrack` of `?track=` and the open stop (`route.params.stop`); picking one in
 `TrackDirectionSwitch` `replace`s
