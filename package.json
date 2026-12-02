@@ -1,8 +1,14 @@
 {
   "name": "@cojedzie/cojedzie",
   "devDependencies": {
+<<<<<<< HEAD
     "@commitlint/cli": "^17.4.0",
     "@commitlint/config-conventional": "^17.4.0",
     "husky": "^8.0.3"
+=======
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.2.4",
+    "husky": "^9.1.7"
+>>>>>>> 3aba7747 (build: Bump the tooling group with 2 updates)
   }
 }
