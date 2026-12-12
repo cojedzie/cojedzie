@@ -45,6 +45,15 @@ _Avoid_: Schedule (that word means when a job runs, see ADR 0021)
 One trip calling at one stop at a planned time.
 _Avoid_: Scheduled stop
 
+**Travel time**:
+The typical planned time a track's vehicles take between two of its stops: the median over a day's trips.
+_Avoid_: Run time (reads as a trip's whole length), journey time (a rider's trip from place to place)
+
+**Multi-stop timetable**:
+The timetable of several stops a rider chose together, shown as one, e.g. a tram stop and a bus stop either of which
+gets them home. The choice is made for the view, not saved: opening a stop set's timetable is one way to make it.
+_Avoid_: Stop set timetable, group timetable (a stop group is formed by the network)
+
 **Service day**:
 The operating day a trip belongs to, as the provider assigns it. It can run past midnight, so a trip may depart
 on the calendar day after its service day.
