@@ -306,8 +306,11 @@ section says it. Like the crumbs, it names only the line or stop of its route ("
 or no symbol, until the page loads it), and keeps the previous one for at most `BREADCRUMB_HOLD_MS` while the next loads (`useHeld`, a value
 that keeps what it was for a while once it goes `null`), so moving between stops doesn't flash a placeholder. Under the
 `h1` of a stop, with or without a line, come the stop's directions with their lines (`StopDestinations`, from the emitted stop), so they
-read with the stop's name rather than with the timetable. On a line
-at a stop the line's symbol is `TimetableLinePicker`, the only way to change the line a stop's timetable shows: a button
+read with the stop's name rather than with the timetable. Each line there is a link ("Linia 8") to its timetable at the
+stop, the same `lineAtStop` the line picker's rows use (so `?date=` is kept), with a focus ring; on a line at a stop the
+line on show is `aria-current="page"`, tinted and underlined. `StopDestinations` links the lines when given `line-to`
+(and `current`, the line's id), and then lists each line on its own instead of compacting them by type. On a line
+at a stop the line's symbol is `TimetableLinePicker`, which, like the links under the heading, changes the line a stop's timetable shows: a button
 "Linia 8, zmień linię" (`aria-haspopup="dialog"`, `aria-expanded`) opening "Linie na tym przystanku" below it (across
 the page on a phone): the open stop's lines, each its `LineSymbol` and only its main direction from the stop
 (`linesOfStop` over the tracks through the stop, which the stop timetable emits as `tracks` with the stop's id: the

@@ -629,6 +629,34 @@ describe("TimetablePage's header", () => {
         ).toEqual(["Jelitkowo", "Migowo"]);
     });
 
+    it("links each of the stop's lines to its timetable at the stop, like the line picker, keeping the day", async () => {
+        load();
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/stops/s1?date=2026-11-13", [], routes);
+        const links = () =>
+            wrapper.findAll("header .stop-destinations a").map(link => ({
+                name: link.attributes("aria-label"),
+                href: link.attributes("href"),
+                current: link.attributes("aria-current"),
+            }));
+
+        // each line its own link, never compacted into "8, 6"
+        expect(links()).toEqual([
+            { name: "Linia 8", href: "/trojmiasto/timetable/lines/l8/stops/s1?date=2026-11-13", current: undefined },
+            { name: "Linia 6", href: "/trojmiasto/timetable/lines/l6/stops/s1?date=2026-11-13", current: undefined },
+            { name: "Linia 2", href: "/trojmiasto/timetable/lines/l2/stops/s1?date=2026-11-13", current: undefined },
+        ]);
+
+        await wrapper.findAll("header .stop-destinations a")[0].trigger("click");
+        await flushPromises();
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/l8/stops/s1?date=2026-11-13");
+        expect(links().map(({ current }) => current)).toEqual(["page", undefined, undefined]);
+
+        // the same places as the line picker's rows
+        await wrapper.find("h1 button[aria-haspopup=dialog]").trigger("click");
+        const pickerLinks = wrapper.findAll(".popup li a").map(row => row.attributes("href"));
+        expect([...links().map(({ href }) => href)].sort()).toEqual([...pickerLinks].sort());
+    });
+
     it("says what the page is until its line or stop loads", async () => {
         const onLine = await mountSection("/trojmiasto/timetable/lines/l8/stops/s1", [], routes);
         expect(heading(onLine.wrapper)).toEqual(["Rozkład na przystanku dla linii", null]);

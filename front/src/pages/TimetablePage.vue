@@ -27,10 +27,12 @@
                 </template>
                 <template v-else>Rozkłady jazdy</template>
             </h1>
-            <!-- the stop's lines, under its name -->
+            <!-- the stop's lines, under its name, each leading where the line picker does -->
             <stop-destinations
                 v-if="route.params.stop && headingStop?.destinations?.length"
                 :destinations="headingStop.destinations"
+                :line-to="lineAtStop"
+                :current="route.params.line as string"
                 wrap
                 class="destinations"
             />
