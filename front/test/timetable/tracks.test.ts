@@ -18,7 +18,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { chooseTrack, linesOfStop, orderTracks, trackLabel } from "@/timetable";
+import { chooseTrack, linesOfStop, orderTracks, pairedStop, trackLabel } from "@/timetable";
 import type { Line, Stop, Track } from "@/model";
 
 const six: Line = { id: "l6", symbol: "6", type: "tram", night: false, fast: false, $type: "vnd.cojedzie.line" };
@@ -74,6 +74,33 @@ describe("chooseTrack", () => {
 
     it("is the first track when no track runs through the open stop", () => {
         expect(chooseTrack(tracks, { query: undefined, stop: "elsewhere" })?.id).toBe("t2");
+    });
+});
+
+describe("pairedStop", () => {
+    const grouped = (id: string, name: string, group: string): Stop => ({ ...stop(id, name), group });
+    const zaspa = grouped("z1", "Zaspa", "zaspa");
+    const back = (stops: Stop[]) => track("back", "main", stops);
+
+    it("is the track's stop of the same group, whatever its name", () => {
+        expect(pairedStop(zaspa, back([jelitkowo, grouped("z2", "Zaspa SKM", "zaspa"), lostowice]))?.id).toBe("z2");
+        expect(pairedStop(zaspa, back([grouped("z2", "Zaspa", "elsewhere")]))).toBeUndefined();
+    });
+
+    it("is the track's stop of the same name when a stop has no group", () => {
+        expect(pairedStop(wrzeszcz, back([jelitkowo, stop("b2", "Wrzeszcz"), lostowice]))?.id).toBe("b2");
+        expect(pairedStop(zaspa, back([stop("z2", "Zaspa")]))?.id).toBe("z2");
+    });
+
+    it("is none when the track doesn't come by", () => {
+        expect(pairedStop(brama, back([jelitkowo, wrzeszcz, lostowice]))).toBeUndefined();
+    });
+
+    it("is the first along the track of several, or the stop itself when the track passes it", () => {
+        const several = [jelitkowo, grouped("z2", "Zaspa", "zaspa"), grouped("z3", "Zaspa", "zaspa")];
+
+        expect(pairedStop(zaspa, back(several))?.id).toBe("z2");
+        expect(pairedStop(zaspa, back([...several, zaspa]))?.id).toBe("z1");
     });
 });
 

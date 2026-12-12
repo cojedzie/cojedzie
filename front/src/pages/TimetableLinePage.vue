@@ -24,8 +24,8 @@ import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue"
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import api from "@/api";
-import type { Line, Track } from "@/model";
-import { chooseTrack, fetchLine, type LineWithTracks } from "@/timetable";
+import type { Line, Stop, Track } from "@/model";
+import { chooseTrack, fetchLine, pairedStop, type LineWithTracks } from "@/timetable";
 import { useSelectionStore } from "@/stores/selection";
 import TrackDirectionSwitch from "@/components/track/TrackDirectionSwitch.vue";
 import TrackStopRail from "@/components/track/TrackStopRail.vue";
@@ -99,15 +99,33 @@ watch(
     { immediate: true },
 );
 
-// a track picked replaces the URL's, so trying directions doesn't fill the history
+// a track picked replaces the URL's, so trying directions doesn't fill the history; with a stop open it moves to the
+// track's stop on the same spot, when the track comes by
 const track = computed({
     get: () => chooseTrack(found.value?.tracks ?? [], { query: route.query.track, stop: stopId.value }),
-    set: (track: Track | undefined) => {
-        if (track) {
-            void router.replace({ query: { ...route.query, track: track.id } });
+    set: (next: Track | undefined) => {
+        if (!next) {
+            return;
         }
+
+        const query = { ...route.query, track: next.id };
+        const open = openStop();
+        const paired = open && pairedStop(open, next);
+
+        void router.replace(
+            paired ? { name: route.name, params: { ...route.params, stop: paired.id }, query } : { query },
+        );
     },
 });
+
+/** The open stop, as the line's tracks know it */
+function openStop(): Stop | undefined {
+    const id = stopId.value;
+
+    return id === undefined
+        ? undefined
+        : found.value?.tracks.flatMap(track => track.stops ?? []).find(stop => stop.id === id);
+}
 
 // a route shown anew (a line loaded, another direction) starts at the open stop, when it scrolls on its own and the
 // stop is out of sight; only the route's box scrolls, never the page
