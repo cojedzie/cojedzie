@@ -13,6 +13,7 @@ vi.mock("@/api", () => ({ default: { get } }));
 const line = (id: string, symbol: string) => ({ id, symbol, type: "tram", night: false, fast: false });
 const six = line("l6", "6");
 const eight = line("l8", "8");
+const nine = line("l9", "9");
 const empty = line("l0", "0");
 
 const stop = (id: string, name: string) => ({ id, name });
@@ -39,10 +40,15 @@ const tracks: Record<string, object[]> = {
         track("t1", "main", six, [lostowice, brama, wrzeszcz, jelitkowo]),
     ],
     l8: [track("t8", "main", eight, [wrzeszcz, jelitkowo])],
+    // the directions stop on either side of the street, a stop of each by the same name; one turns at a loop
+    l9: [
+        track("t9", "main", nine, [stop("o1", "Oliwa"), stop("z1", "Zaspa"), stop("p1", "Pętla")]),
+        track("t10", "main", nine, [stop("z2", "Zaspa"), stop("o2", "Oliwa")]),
+    ],
     l0: [],
 };
 
-const lines: Record<string, object> = { l6: six, l8: eight, l0: empty };
+const lines: Record<string, object> = { l6: six, l8: eight, l9: nine, l0: empty };
 
 // the overflow menu's popup, in place
 const UiDialog = defineComponent({ emits: ["leave"], template: "<div class='popup'><slot /></div>" });
@@ -242,6 +248,35 @@ describe("the line page", () => {
                 .findAll("a")
                 .map(link => link.attributes("aria-current")),
         ).toEqual([undefined, "page"]);
+    });
+
+    it("moves to the stop across the street when the direction is switched with a stop open", async () => {
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable");
+        await router.push("/trojmiasto/timetable/lines/l9/stops/z1?track=t9");
+        await flushPromises();
+
+        await direction(wrapper).findAll("button[aria-pressed]")[1].trigger("click");
+        await flushPromises();
+
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/l9/stops/z2?track=t10");
+        expect(pressed(wrapper)).toEqual(["Oliwa"]);
+        expect(wrapper.find(".stop-page").text()).toBe("z2");
+        expect(rail(wrapper).find("a[aria-current=page]").text()).toBe("Zaspa");
+
+        router.back();
+        await flushPromises();
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable");
+    });
+
+    it("keeps the open stop when the other direction doesn't come by", async () => {
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/lines/l9/stops/p1?track=t9");
+
+        await direction(wrapper).findAll("button[aria-pressed]")[1].trigger("click");
+        await flushPromises();
+
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/l9/stops/p1?track=t10");
+        expect(pressed(wrapper)).toEqual(["Oliwa"]);
+        expect(wrapper.find(".stop-page").text()).toBe("p1");
     });
 
     it("shows a track through the open stop when the URL names none", async () => {

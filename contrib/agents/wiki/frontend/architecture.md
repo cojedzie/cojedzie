@@ -61,7 +61,9 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   tracks as riders pick them (`orderTracks`: main before side, the API's order within a kind, a track without `kind`
   counting as side), chooses the one shown (`chooseTrack(tracks, { query, stop })`: `?track=` when the line has it,
   else the first through the open stop, main before side, judged by the tracks' stops, else the first; an unknown
-  `?track=` falls back silently) and labels them (`trackLabel`: "→ destination", the destination or else the last
+  `?track=` falls back silently), pairs a stop with a track's (`pairedStop(stop, track)`: the stop itself when the track
+  passes it, else the first along the track in its stop group, by name when either has no group, as the API sends
+  `group: null`; none when the track doesn't come by) and labels them (`trackLabel`: "→ destination", the destination or else the last
   stop, with the first stop in front when several of the line's tracks share a label; provisional, to be checked on
   real data, where side tracks often end at a main track's destination).
   Non-passenger tracks never come from the API (ADR 0031), so nothing filters them. Tests: `test/timetable/`.
@@ -340,7 +342,9 @@ route stays, dimmed, while the next line loads, so the page keeps its height. It
 nie ma żadnej trasy." or "Nie udało się wczytać linii." instead of the route (a section named "Trasa" by `aria-label`, without a heading of its own): the direction switch
 and the rail. The track shown is `chooseTrack` of `?track=` and the open stop (`route.params.stop`); picking one in
 `TrackDirectionSwitch` `replace`s
-`?track=`, so trying directions adds no history entries, and an unknown one stays in the URL. `TrackStopRail` gets the
+`?track=`, so trying directions adds no history entries, and an unknown one stays in the URL. With a stop open it
+replaces the stop too, by the new track's `pairedStop` (the stop across the street, found among the line's tracks'
+stops), and keeps it when the new track doesn't come by; `?track=` naming the new track makes `chooseTrack` show it. `TrackStopRail` gets the
 open stop as `current`. Its links carry `?track=` and no `?date=`, so an opened stop starts at today, and the stop
 timetable page's chips keep `track` along harmlessly. From `md` it fits the height the layout's side pane gives it (see
 below) down to the direction switch, and the rail scrolls in a box of its own (`.stops`): a long route never makes the

@@ -51,6 +51,22 @@ function trackThroughStop(tracks: Track[], stop: string): Track | undefined {
     return orderTracks(tracks).find(track => track.stops?.some(({ id }) => id === stop));
 }
 
+/**
+ * The stop of the track on the same spot as the given one, typically across the street: the stop itself when the track
+ * passes it, else the first along the track in its stop group (by name when either has no group); none when the track
+ * doesn't come by.
+ */
+export function pairedStop(stop: Stop, track: Track): Stop | undefined {
+    const stops = track.stops ?? [];
+
+    return stops.find(({ id }) => id === stop.id) ?? stops.find(other => sameSpot(stop, other));
+}
+
+function sameSpot(stop: Stop, other: Stop): boolean {
+    // the API sends `null` for a stop without a group
+    return stop.group && other.group ? stop.group === other.group : stop.name === other.name;
+}
+
 /** Where the track goes: its destination, or else its last stop. */
 export function trackDestination(track: Track): Stop | undefined {
     return track.destination ?? track.stops?.at(-1);
