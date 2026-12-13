@@ -40,23 +40,18 @@ export function timetableDateQuery(date: Temporal.PlainDate, today: Temporal.Pla
 }
 
 /**
- * The lines a stop's timetable is limited to, from its `?line=` listing them separated by commas (`?line=2,11`); none,
- * for all of the stop's lines, without one.
+ * The lines a stop's timetable shows, from its route's params: the `:line` of one line at the stop, or the `:lines` the
+ * stop is limited to, separated by commas (`2,11`); none, for all of the stop's lines, on a whole stop.
  */
-export function timetableLinesFromQuery(value: unknown): string[] {
-    const values = Array.isArray(value) ? value : [value];
-    const lines = values
+export function timetableLinesFromParams(params: { line?: unknown; lines?: unknown }): string[] {
+    const lines = [params.line, params.lines]
+        .flat()
         .filter((list): list is string => typeof list === "string")
         .flatMap(list => list.split(","))
         .map(line => line.trim())
         .filter(line => line !== "");
 
     return [...new Set(lines)];
-}
-
-/** The `?line=` of a stop's timetable limited to the lines, separated by commas: none for all of them. */
-export function timetableLinesQuery(lines: string[]): { line?: string } {
-    return lines.length > 0 ? { line: lines.join(",") } : {};
 }
 
 /**
@@ -73,13 +68,20 @@ export function toggleLine(shown: string[], line: string, order: string[] = []):
         .map(({ id }) => id);
 }
 
-/** Where a stop's timetable of the lines is: one line at the stop, several limiting the stop to them, none all of them */
+/**
+ * Where a stop's timetable of the lines is: none, the whole stop (`/:stop`); one, the line at the stop next to the
+ * line's page (`/:stop/lines/8`); several, the stop limited to them, separated by commas (`/:stop/lines/2,8`).
+ */
 export function stopLinesRoute(provider: string, stop: string, lines: string[], date?: string) {
-    const day = date ? { date } : {};
+    const query = date ? { date } : {};
+
+    if (lines.length === 0) {
+        return { name: "timetable-stop", params: { provider, stop }, query };
+    }
 
     return lines.length === 1
-        ? { name: "timetable-line-stop", params: { provider, line: lines[0], stop }, query: day }
-        : { name: "timetable-stop", params: { provider, stop }, query: { ...timetableLinesQuery(lines), ...day } };
+        ? { name: "timetable-stop-line", params: { provider, stop, line: lines[0] }, query }
+        : { name: "timetable-stop-lines", params: { provider, stop, lines: lines.join(",") }, query };
 }
 
 /**

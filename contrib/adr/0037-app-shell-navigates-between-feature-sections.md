@@ -37,7 +37,7 @@ listed.
 
 A feature is a **section**: a named route under `/:provider/<feature>` taking the provider as its only param, which is
 the entry's route. A section with several pages makes that route its layout and its pages child routes under it, which
-may add params of their own (`/:provider/timetable/stops/:stop`). The menus mark an entry as current on its route and
+may add params of their own (`/:provider/timetable/:stop`). The menus mark an entry as current on its route and
 on every route under it (`active-class`, not `exact-active-class`).
 
 ## Consequences

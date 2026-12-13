@@ -53,7 +53,7 @@ import {
     stopLinesRoute,
     timetableDateFromQuery,
     timetableDateQuery,
-    timetableLinesFromQuery,
+    timetableLinesFromParams,
     toggleLine,
 } from "@/timetable";
 import { Temporal } from "@/time";
@@ -80,9 +80,9 @@ const providerId = computed(() => route.params.provider as string);
 /** The stop as the URL names it: by its slug, or by its id until the page replaces it */
 const stopName = computed(() => route.params.stop as string);
 const lineId = computed(() => route.params.line as string | undefined);
-/** The lines shown: the line of a line at a stop, the ones a stop's timetable is limited to (`?line=`), or none for
+/** The lines shown: the line of a line at a stop, the ones a stop's timetable is limited to (`:lines`), or none for
  * all of them */
-const lines = computed(() => (lineId.value ? [lineId.value] : timetableLinesFromQuery(route.query.line)));
+const lines = computed(() => timetableLinesFromParams(route.params));
 
 // on a stop's lines, each line's table leads to the line at the stop, or toggles it among the lines shown (a shift,
 // ctrl or cmd click), on the same day
