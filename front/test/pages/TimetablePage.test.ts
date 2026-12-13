@@ -484,7 +484,7 @@ describe("TimetablePage's header", () => {
                     await loaded;
                     const found = [bramaUp, bramaDown].find(stop => stop.id === id)!;
                     emit("stop", { ...found, destinations: destinationsOf[found.id] });
-                    emit("tracks", found.id, tracksOf[found.id]);
+                    emit("tracks", found, tracksOf[found.id]);
                 },
                 { immediate: true },
             );

@@ -118,8 +118,62 @@ describe("StopTimetablePage", () => {
 
         expect(wrapper.emitted("stop")).toEqual([[stop]]);
         expect(wrapper.emitted("tracks")).toEqual([
-            ["s1", [expect.objectContaining({ id: "t8" }), expect.objectContaining({ id: "t6" })]],
+            [stop, [expect.objectContaining({ id: "t8" }), expect.objectContaining({ id: "t6" })]],
         ]);
+    });
+
+    it("opens a stop by its slug, asking for the rest by its id", async () => {
+        get.mockImplementation(async (endpoint: string) =>
+            endpoint === "v1_stop_details" ? { data: { ...stop, slug: "brama-wyzynna-01" } } : { data: [] },
+        );
+
+        const { router } = await mountPage("/trojmiasto/timetable/lines/l6/stops/brama-wyzynna-01?date=2026-11-13");
+
+        // a node that can look a stop up by its slug
+        expect(get).toHaveBeenCalledWith(
+            "v1_stop_details",
+            expect.objectContaining({ version: "^1.3", params: { stop: "brama-wyzynna-01" } }),
+        );
+        expect(get).toHaveBeenCalledWith("v1_stop_tracks", expect.objectContaining({ params: { stop: "s1" } }));
+        expect(get).toHaveBeenCalledWith("v1_stop_timetable", expect.objectContaining({ params: { stop: "s1" } }));
+        expect(router.currentRoute.value.fullPath).toBe(
+            "/trojmiasto/timetable/lines/l6/stops/brama-wyzynna-01?date=2026-11-13",
+        );
+    });
+
+    it("replaces a URL naming the stop by its id with its slug URL, keeping the query", async () => {
+        // the stop opened before, from a node without slugs
+        const oliwa = { id: "s9", name: "Oliwa", variant: "01" };
+        get.mockImplementation(async (endpoint: string, { params }) => {
+            if (endpoint !== "v1_stop_details") {
+                return { data: [] };
+            }
+
+            return { data: params.stop === "s9" ? oliwa : { ...stop, slug: "brama-wyzynna-01" } };
+        });
+
+        const pinia = createPinia();
+        setActivePinia(pinia);
+        useSelectionStore().provider = provider as never;
+
+        const router = createRouter({ history: createMemoryHistory(), routes: baseRoutes });
+        await router.push("/trojmiasto/timetable/stops/s9");
+        await router.push("/trojmiasto/timetable/stops/s1?line=l6,l8&date=2026-11-13");
+        await router.isReady();
+
+        mount(StopTimetablePage, { global: { plugins: [pinia, router], stubs } });
+        await flushPromises();
+
+        expect(router.currentRoute.value.fullPath).toBe(
+            "/trojmiasto/timetable/stops/brama-wyzynna-01?line=l6,l8&date=2026-11-13",
+        );
+        // the same stop isn't asked for again
+        expect(get.mock.calls.filter(([endpoint]) => endpoint === "v1_stop_details")).toHaveLength(1);
+
+        // in place of the id URL, not after it
+        router.back();
+        await flushPromises();
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/stops/s9");
     });
 
     it("shows a stop's day of all lines, today without a date", async () => {

@@ -233,8 +233,8 @@ Tests and Storybook build their own routers: each needs a stub route for every e
 
 **Breadcrumbs** come from the route, never from the browser history, so a deep link gets a meaningful trail. A route
 declares its crumb in `meta.breadcrumb` (`RouteMeta` is augmented in `src/breadcrumbs.ts`): `label(route, data)`, the
-crumb's text, saying what the crumb is ("Linia", "Przystanek") until `data` holds a line or stop whose id matches the
-route's params, so a previous stop's name never shows for the next one; `parent`, the name of the previous crumb's
+crumb's text, saying what the crumb is ("Linia", "Przystanek") until `data` holds a line or stop the route's params
+name (a line by its id, a stop by its slug or id, `isStopParam`), so a previous stop's name never shows for the next one; `parent`, the name of the previous crumb's
 route, which is logical rather than the router's nesting (`timetable-line-stop` → `timetable-line` → `timetable`,
 though the first two are siblings); and `query`, the keys its link keeps (the line crumb keeps `track`, none keeps
 `date`), and optionally `content(route, data)`, a component and its props shown instead of the text once the data is
@@ -398,8 +398,8 @@ alike, each with its main destinations: `embed=destinations&destinations=main`);
 says "Brak przystanków dla „…”". The results stay while a longer query is searched, as in `StopPicker`, so they don't
 flicker away while typing; the spinner shows only while there are none yet. Group names are only headings (timetables
 are of single stops); each stop is a `StopPickerEntry` whose `primary-action` is `TimetableStopLink`
-(`components/timetable/`), a stretched router link to `timetable-stop` with only the stop's id, so a newly opened stop
-starts at today. Below three characters the section is "Ostatnio wybierane", the history store rendered by
+(`components/timetable/`), a stretched router link to `timetable-stop` with only the stop's slug, so a newly opened
+stop starts at today. Below three characters the section is "Ostatnio wybierane", the history store rendered by
 `StopPickerHistory`, whose scoped `primary-action` slot (receiving the stop) the search fills with the same link; by
 default it adds the stop to the departures board's selection. It is hidden while the history is empty. A link in
 the results pushes the stop it opens to the history, shared with the departures page (`remember`); one in the recent
@@ -411,10 +411,24 @@ open stop (the route's `:stop`, where the router's exact-active match wouldn't s
 it without the page styling inside `StopPickerHistory` (ADR 0036).
 
 Children: `timetable-stop` (`stops/:stop`) and `timetable-line-stop` (`lines/:line/stops/:stop`), both
-`pages/StopTimetablePage.vue`, of a single stop, never a group. It fetches the stop (`v1_stop_details`, with its
-main destinations, `destinations=main`) and its tracks once per stop, then the day (`fetchTimetableDay` with those tracks) whenever the stop, the
-lines or the date change; stale responses are dropped. The lines shown are the route's `:line`, or on `timetable-stop` the
-ones its `?line=` names, separated by commas (`?line=2,11`, read by `timetableLinesFromQuery`, written by
+`pages/StopTimetablePage.vue`, of a single stop, never a group.
+
+**Stops in URLs are named by their slugs** (`/trojmiasto/timetable/stops/piotrkowska-02`, see the API's
+[dto-and-entities.md](../api/dto-and-entities.md#slugs)). `Stop.slug` may be null or missing (a stop not imported
+since, an older node), so every link names a stop by `stopParam(stop)` (`model/stop.ts`: the slug, else the id), and
+whatever compares a stop with the route's `:stop` uses `isStopParam(stop, param)` (its slug or its id): the layout's
+heading and line picker, the crumbs, `TimetableStopLink`'s `aria-current`, the line page's open stop (`chooseTrack`,
+`TrackStopRail`'s `current`, the stop across the street, whose slug it moves to). Only `v1_stop_details` takes a slug
+(version `^1.3`, nodes on an older image are skipped); every other request about the stop uses the id it returns. The
+stop timetable fetches the details by the param, then the stop's tracks by its id (one after the other, as the id is
+known only then), then the day (`fetchTimetableDay` with those tracks) whenever the stop, the lines or the date
+change; stale responses are dropped. Once loaded, a param that isn't the stop's `stopParam` (an id from an old
+bookmark, a link from a node without slugs) is replaced in place by it: `canonicalStopParams(params, stop)`
+(`src/timetable/page.ts`) and `router.replace` keeping the other params, the query and the hash, so no history entry
+is added and Back skips the id URL. The page then sees the same stop under its new param and fetches nothing again.
+Only one stop is named by `:stop`; several stops in one timetable (#159) would need a list of them there.
+
+The lines shown are the route's `:line`, or on `timetable-stop` the ones its `?line=` names, separated by commas (`?line=2,11`, read by `timetableLinesFromQuery`, written by
 `timetableLinesQuery`), or none for all of them; `fetchTimetableDay` passes them as `lines`, which the API takes as a
 comma-separated `line`. Nothing remembers them: the URL is the view (#216), and picking a date keeps them. With one line
 the grouping switch is hidden (`line-fixed`); several are grouped like all of them. The stop's name and its directions with their lines
@@ -429,7 +443,7 @@ it, main before side (`chooseTrack` over the line's tracks among the stop's, whi
 version `^1.1` to get their `kind`). The date comes
 from `?date=` (`timetableDateFromQuery`) and picking one pushes it (`timetableDateQuery`). A provider with
 `timetable: null` gets a message instead of the timetable. `StopDetailsDialog` links to `timetable-stop` by name with
-only the stop's id; vue-router takes the provider from the current route. Its "Kierunki" lists every destination of
+only the stop's slug; vue-router takes the provider from the current route. Its "Kierunki" lists every destination of
 the stop, shortened runs included, so the dialog loads the stop's details itself (the default `destinations=all`)
 rather than taking the main ones of the `StopPickerEntry` it opens from, which it shows until they load.
 

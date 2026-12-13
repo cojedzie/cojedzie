@@ -57,7 +57,7 @@
                         :is="Component"
                         v-if="Component"
                         @stop="stop = $event"
-                        @tracks="(id: string, tracks: Track[]) => (stopTracks = { stop: id, tracks })"
+                        @tracks="(stop: Stop, tracks: Track[]) => (stopTracks = { stop, tracks })"
                     />
                     <p v-else-if="onLine" class="hint">
                         Wybierz przystanek na trasie linii
@@ -73,7 +73,7 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from "vue";
 import { type RouteLocationRaw, useRoute, useRouter } from "vue-router";
-import type { Line, StopWithDestinations, Track } from "@/model";
+import { isStopParam, type Line, type Stop, type StopWithDestinations, type Track } from "@/model";
 import { linesOfStop, stopLinesRoute, timetableLinesFromQuery, toggleLine } from "@/timetable";
 import { BREADCRUMB_HOLD_MS, useBreadcrumbs } from "@/composables/useBreadcrumbs";
 import { useHeightWhileBusy } from "@/composables/useHeightWhileBusy";
@@ -107,7 +107,7 @@ const line = shallowRef<Line | null>(null);
 /** The stop the stop's timetable loaded, named by the breadcrumbs */
 const stop = shallowRef<StopWithDestinations | null>(null);
 /** The tracks through the stop the stop's timetable loaded, their lines listed by the line picker */
-const stopTracks = shallowRef<{ stop: string; tracks: Track[] } | null>(null);
+const stopTracks = shallowRef<{ stop: Stop; tracks: Track[] } | null>(null);
 
 const crumbs = useBreadcrumbs(() => ({ line: line.value, stop: stop.value }));
 
@@ -120,13 +120,15 @@ const headingLine = useHeld(
     BREADCRUMB_HOLD_MS,
 );
 const headingStop = useHeld(
-    () => (stop.value && stop.value.id === route.params.stop ? stop.value : null),
+    () => (stop.value && isStopParam(stop.value, route.params.stop) ? stop.value : null),
     BREADCRUMB_HOLD_MS,
 );
 
 // the line picker lists the open stop's lines once they are loaded, and switches between them on the same day
 const stopLines = computed(() =>
-    stopTracks.value?.stop === route.params.stop ? linesOfStop(stopTracks.value.tracks) : [],
+    stopTracks.value && isStopParam(stopTracks.value.stop, route.params.stop)
+        ? linesOfStop(stopTracks.value.tracks)
+        : [],
 );
 const sameDay = computed(() => (typeof route.query.date === "string" ? route.query.date : undefined));
 

@@ -18,12 +18,14 @@
  */
 
 import type { CrumbDeclaration, TrailData, TrailRoute } from "@/breadcrumbs";
+import { isStopParam } from "@/model";
 import StopLabel from "@/components/stop/StopLabel.vue";
 import LineCrumb from "@/components/timetable/LineCrumb.vue";
 
 // the timetable's crumbs name a line or stop only once its page loaded the one its route names
 
-const loadedStop = (route: TrailRoute, { stop }: TrailData) => (stop?.id === route.params.stop ? stop : null);
+const loadedStop = (route: TrailRoute, { stop }: TrailData) =>
+    stop && isStopParam(stop, route.params.stop) ? stop : null;
 const loadedLine = (route: TrailRoute, { line }: TrailData) => (line?.id === route.params.line ? line : null);
 
 /** A stop as riders tell it apart: its name and its code in a badge ("Brama Wyżynna 01" as text) */
