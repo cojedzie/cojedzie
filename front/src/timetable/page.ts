@@ -59,6 +59,29 @@ export function timetableLinesQuery(lines: string[]): { line?: string } {
     return lines.length > 0 ? { line: lines.join(",") } : {};
 }
 
+/**
+ * The lines shown once the line is toggled: taken out when shown, added when not; a whole stop, with no line chosen,
+ * takes it as the only one. The lines keep the order given (the stop's lines), ones not in it last.
+ */
+export function toggleLine(shown: string[], line: string, order: string[] = []): string[] {
+    const lines = shown.includes(line) ? shown.filter(id => id !== line) : [...shown, line];
+    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+
+    return lines
+        .map((id, index) => ({ id, index }))
+        .sort((a, b) => rank(a.id) - rank(b.id) || a.index - b.index)
+        .map(({ id }) => id);
+}
+
+/** Where a stop's timetable of the lines is: one line at the stop, several limiting the stop to them, none all of them */
+export function stopLinesRoute(provider: string, stop: string, lines: string[], date?: string) {
+    const day = date ? { date } : {};
+
+    return lines.length === 1
+        ? { name: "timetable-line-stop", params: { provider, line: lines[0], stop }, query: day }
+        : { name: "timetable-stop", params: { provider, stop }, query: { ...timetableLinesQuery(lines), ...day } };
+}
+
 function parseDate(value: unknown): Temporal.PlainDate | undefined {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         return undefined;

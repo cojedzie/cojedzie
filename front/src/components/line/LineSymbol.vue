@@ -1,5 +1,5 @@
 <template>
-    <span class="line-symbol" :class="[line.type, size, { night: line.night, fast: line.fast }]">
+    <span class="line-symbol" :class="[line.type, size, { night: line.night, fast: line.fast, filled }]">
         <span class="parts">
             <slot v-if="!simple" name="icon">
                 <span class="type-icon">
@@ -30,6 +30,8 @@ defineProps({
         required: true,
     },
     simple: Boolean,
+    /** The number on the line type's colour, marking a line chosen among others */
+    filled: Boolean,
     /** `large` stands in a page's heading */
     size: { type: String as PropType<"normal" | "large">, default: "normal" },
 });
@@ -93,6 +95,11 @@ defineProps({
         border: 1px solid var(--line-color);
         background-color: transparent;
         color: var(--line-color);
+    }
+
+    &.filled .number {
+        background-color: var(--line-color);
+        color: var(--line-ink);
     }
 
     &.night .number {

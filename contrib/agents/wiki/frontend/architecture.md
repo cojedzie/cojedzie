@@ -307,18 +307,34 @@ or no symbol, until the page loads it), and keeps the previous one for at most `
 that keeps what it was for a while once it goes `null`), so moving between stops doesn't flash a placeholder. Under the
 `h1` of a stop, with or without a line, come the stop's directions with their lines (`StopDestinations`, from the emitted stop), so they
 read with the stop's name rather than with the timetable. Each line there is a link ("Linia 8") to its timetable at the
-stop, the same `lineAtStop` the line picker's rows use (so `?date=` is kept), with a focus ring; on a line at a stop the
-line on show is `aria-current="page"`, tinted and underlined. `StopDestinations` links the lines when given `line-to`
-(and `current`, the line's id), and then lists each line on its own instead of compacting them by type. On a line
-at a stop the line's symbol is `TimetableLinePicker`, which, like the links under the heading, changes the line a stop's timetable shows: a button
-"Linia 8, zmień linię" (`aria-haspopup="dialog"`, `aria-expanded`) opening "Linie na tym przystanku" below it (across
-the page on a phone): the open stop's lines, each its `LineSymbol` and only its main direction from the stop
-(`linesOfStop` over the tracks through the stop, which the stop timetable emits as `tracks` with the stop's id: the
-destination of the line's first track there, main before side, so a short run's end doesn't crowd out where the line
-goes; by symbol), the current one `aria-current="page"`, then "Wszystkie linie razem"; the rows link
-to `timetable-line-stop` and `timetable-stop`, keeping only `?date=` (another line's `?track=` means nothing). It is
-presentational, the layout passes the lines and the links; it lists the stop's lines only once the tracks of the route's stop
-are loaded. Story: `Timetable/Line Picker`. It loads
+stop, the same `lineAtStop` the line picker leads to for one line (so `?date=` is kept), with a focus ring; the lines
+shown are current, their symbols filled (`LineSymbol filled`: the number on the line type's colour): `aria-current="page"` on the link to the page itself (a line at a stop,
+`isExactActive` of a custom `router-link`), `aria-current="true"` on the lines a stop's timetable is limited to (#313).
+A shift, ctrl or cmd click on such a line toggles it among the lines shown instead
+of showing it alone (`toggleLine`: taken out when shown, added when not, a whole stop taking it as the only one, in the
+stop's order); `line-to` is called with `toggle` for it, and `stopLinesRoute` turns the lines into the route (one: the
+line at the stop, several: the stop with `?line=`, none: the whole stop).
+`StopDestinations` links the lines when given `line-to` (and `current`, the ids of the lines shown), and then lists
+each line on its own instead of compacting them by type. On every stop's timetable the heading names the lines
+shown with `TimetableLinePicker` ("dla 2 11", "dla wszystkich linii" on a whole stop), which, like the links under the
+heading, changes the lines a stop's timetable shows: a button "Linia 8, zmień linię" ("Linie 2, 11, zmień linie" for
+several, "Wszystkie linie, wybierz linie" for a whole stop; `aria-haspopup="dialog"`, `aria-expanded`) opening "Linie na tym przystanku" below it (across the page on a
+phone). It is a form: a fieldset with that legend listing the open stop's lines, each a checkbox labelled by its
+`LineSymbol` (with a visually hidden "Linia") and only its main direction from the stop (`linesOfStop` over the tracks
+through the stop, which the stop timetable emits as `tracks` with the stop's id: the destination of the line's first
+track there, main before side, so a short run's end doesn't crowd out where the line goes; by symbol), the lines shown
+ticked each time it opens and tinted while ticked, rows 44px tall on a phone; then "Pokaż wybrane", which applies the
+choice, and after a divider the link "Wszystkie linie razem" (`timetable-stop` keeping only `?date=`). Leaving the
+popup, by a click outside (the dialog's `leave`; a click on the button only closes it) or by moving the focus out of it,
+applies the lines ticked as the button does, unless they are the ones shown; Escape cancels. Applying
+emits `choose` with the lines ticked, in the popup's order, and the layout goes (`linesAtStop`): one line to the line
+at the stop (`timetable-line-stop`), several to the stop limited to them (`timetable-stop` with `?line=` listing them separated by commas,
+`timetableLinesQuery`), none to the whole stop, always keeping only `?date=` (another line's `?track=` means nothing).
+Nothing is saved, the URL is the view (#216), so a link opened afresh shows the same lines, ticked. It is
+presentational, the layout passes the lines shown and the stop's lines; it lists the stop's lines only once the tracks
+of the route's stop are loaded, and on a limited stop names its lines only then, leaving out a line the stop doesn't
+have ("dla linii" until then). Story: `Timetable/Line Picker`
+(also with several lines shown, and with another ticked). It loads
 the provider's details (`selection.loadProvider`), which the pages wait
 for: they carry the time zone and the timetable's range. The left column is the route's `side` view
 (`<router-view name="side">`, the line page) when it has one and `TimetableStartPage`, the search, otherwise, so the

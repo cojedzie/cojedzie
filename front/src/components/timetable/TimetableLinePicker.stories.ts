@@ -1,7 +1,6 @@
 import { Meta, StoryObj } from "@storybook/vue3-vite";
-import { userEvent, within } from "storybook/test";
+import { fn, userEvent, within } from "storybook/test";
 import TimetableLinePicker from "./TimetableLinePicker.vue";
-import type { Line } from "@/model";
 import { lines } from "./timetable.fixtures";
 
 const stopLines = [
@@ -15,15 +14,12 @@ export default {
     title: "Timetable/Line Picker",
     component: TimetableLinePicker,
     args: {
-        line: lines.eight,
+        chosen: [lines.eight],
         lines: stopLines,
-        lineTo: (line: Line) => ({
-            name: "timetable-line-stop",
-            params: { provider: "trojmiasto", line: line.id, stop: "s1" },
-        }),
         allTo: { name: "timetable-stop", params: { provider: "trojmiasto", stop: "s1" } },
+        onChoose: fn(),
     },
-    argTypes: { lines: { control: false }, lineTo: { control: false }, allTo: { control: false } },
+    argTypes: { chosen: { control: false }, lines: { control: false }, allTo: { control: false } },
     render: args => ({
         components: { TimetableLinePicker },
         setup: () => ({ args }),
@@ -35,14 +31,25 @@ export default {
         `,
     }),
     play: async ({ canvasElement }) => {
-        await userEvent.click(within(canvasElement).getByRole("button", { name: /zmień linię/ }));
+        await userEvent.click(within(canvasElement).getByRole("button", { name: /zmień lini/ }));
     },
 } satisfies Meta<typeof TimetableLinePicker>;
 
 type Story = StoryObj<typeof TimetableLinePicker>;
 
-/** The stop's lines with where they go from it, the current one marked, and all of them together */
+/** The stop's lines with where they go from it, the line shown ticked, and all of them together */
 export const Open: Story = {};
+
+/** A stop's timetable limited to several lines: all of them in the heading, ticked in the popup */
+export const SeveralLines: Story = { args: { chosen: [lines.six, lines.bus] } };
+
+/** Another line ticked, before "Pokaż wybrane" applies both */
+export const TickingAnother: Story = {
+    play: async ({ canvasElement }) => {
+        await userEvent.click(within(canvasElement).getByRole("button", { name: /zmień lini/ }));
+        await userEvent.click(within(canvasElement.ownerDocument.body).getByRole("checkbox", { name: /Linia\s+6/ }));
+    },
+};
 
 /** Across the page on a phone, each row a 44px tap target */
 export const Phone: Story = { globals: { viewport: { value: "mobile2", isRotated: false } } };
