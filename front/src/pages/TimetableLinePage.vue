@@ -13,7 +13,7 @@
             </div>
             <!-- a long route scrolls on its own next to the timetable, see `.stops` -->
             <div ref="stops" class="stops">
-                <track-stop-rail :track="track" :current="stopId" />
+                <track-stop-rail :track="track" :current="stopId" :travel-times="travelTimes" />
             </div>
         </section>
     </article>
@@ -24,8 +24,16 @@ import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue"
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import api from "@/api";
-import type { Line, Stop, Track } from "@/model";
-import { chooseTrack, fetchLine, pairedStop, type LineWithTracks } from "@/timetable";
+import { convertTimetableRange, type Line, type Stop, type Track } from "@/model";
+import {
+    chooseTrack,
+    fetchLine,
+    fetchTravelTimes,
+    pairedStop,
+    timetableDateFromQuery,
+    type LineWithTracks,
+} from "@/timetable";
+import { useToday } from "@/composables/useToday";
 import { useSelectionStore } from "@/stores/selection";
 import TrackDirectionSwitch from "@/components/track/TrackDirectionSwitch.vue";
 import TrackStopRail from "@/components/track/TrackStopRail.vue";
@@ -117,6 +125,44 @@ const track = computed({
         );
     },
 });
+
+// the travel times of the track shown on the timetable's day; none until they come, or when they can't be had
+const today = useToday();
+const date = computed(() => {
+    const range = provider.value?.timetable ? convertTimetableRange(provider.value.timetable) : null;
+
+    return timetableDateFromQuery(route.query.date, today.value, range);
+});
+const travelTimes = shallowRef<(number | null)[]>([]);
+
+watch(
+    [() => track.value?.id, () => date.value.toString(), ready],
+    async ([id, day, ready], previous, onCleanup) => {
+        let current = true;
+        onCleanup(() => (current = false));
+
+        // the times of another track or day would be wrong next to this one's stops
+        if (id !== previous?.[0] || day !== previous?.[1]) {
+            travelTimes.value = [];
+        }
+
+        if (!id || !ready) {
+            return;
+        }
+
+        try {
+            const times = await fetchTravelTimes(api, id, date.value);
+
+            if (current) {
+                travelTimes.value = times;
+            }
+        } catch (error) {
+            // the route stays usable without them
+            console.error("Failed to fetch the travel times", error);
+        }
+    },
+    { immediate: true },
+);
 
 /** The open stop, as the line's tracks know it */
 function openStop(): Stop | undefined {

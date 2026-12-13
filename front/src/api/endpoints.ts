@@ -18,7 +18,7 @@
  */
 
 import { Jsonified } from "@/utils";
-import { Departure, Line, Provider, Stop, StopWithDestinations, Track } from "@/model";
+import { Departure, Line, Provider, Stop, StopWithDestinations, Track, TrackStop } from "@/model";
 import { Trip } from "@/model/trip";
 import { Message } from "@/model/message";
 
@@ -41,6 +41,7 @@ export type Endpoints = {
     v1_provider_list: Endpoint<never, Jsonified<Provider>[]>;
     v1_stop_list: Endpoint<"provider", Jsonified<Stop>[]>;
     v1_track_list: Endpoint<"provider", Jsonified<Track>[]>;
+    v1_track_stops_in_track: Endpoint<"provider" | "track", Jsonified<TrackStop>[]>;
     v1_stop_group_list: Endpoint<"provider", Jsonified<{ name: string; stops: Stop[] }>[]>;
     v1_stop_details: Endpoint<"provider" | "stop", Jsonified<StopWithDestinations>>;
     v1_stop_tracks: Endpoint<"provider" | "stop", Jsonified<{ order: number; track: Track }>[]>;
@@ -89,6 +90,10 @@ export const endpoints: Endpoints = {
     v1_track_list: {
         template: "/api/v1/{provider}/tracks",
         version: "1.1",
+    },
+    v1_track_stops_in_track: {
+        template: "/api/v1/{provider}/tracks/{track}/stops",
+        version: "1.0",
     },
     v1_stop_group_list: {
         template: "/api/v1/{provider}/stop-groups",
