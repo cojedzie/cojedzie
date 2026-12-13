@@ -138,7 +138,7 @@ class ZtmGdanskProvider implements Provider
 
         $lines     = $lines->withProvider($provider);
         $stops     = $stops->withProvider($provider);
-        $tracks    = $tracks->withProvider($provider);
+        $tracks    = $tracks->withProvider($provider)->withTimezone($this->getTimezone());
         $timetable = $timetable->withProvider($provider)->withTimezone($this->getTimezone());
         $trips     = $trips->withProvider($provider);
 

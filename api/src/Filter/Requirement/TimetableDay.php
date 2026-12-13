@@ -41,7 +41,10 @@ final readonly class TimetableDay implements Requirement
         }
     }
 
-    private static function isDate(string $date): bool
+    /**
+     * Whether the value is a real date as Y-m-d, not one that only parses by overflowing (month 13, day 32).
+     */
+    public static function isDate(string $date): bool
     {
         $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
 

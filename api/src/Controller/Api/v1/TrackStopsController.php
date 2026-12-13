@@ -32,6 +32,7 @@ use App\Filter\Binding\Http\ParameterBinding;
 use App\Filter\Binding\Http\ParameterBindingGroup;
 use App\Filter\Binding\Http\ParameterBindingProvider;
 use App\Filter\Binding\Http\RelatedFilterParameterBinding;
+use App\Filter\Binding\Http\TravelTimesParameterBinding;
 use App\Filter\Requirement\FieldFilterOperator;
 use App\Filter\Requirement\Requirement;
 use App\Provider\TrackRepository;
@@ -79,7 +80,9 @@ class TrackStopsController extends Controller
     ): Response {
         $stops = $trackRepository->stops(...$requirements);
 
-        return $this->apiResponseFactory->createResponse($stops);
+        return $this->apiResponseFactory->createResponse($stops, context: [
+            'groups' => $this->apiResponseFactory->extractGroupsFromRequirements($requirements),
+        ]);
     }
 
     public static function getParameterBindings(): ParameterBinding
@@ -109,6 +112,7 @@ class TrackStopsController extends Controller
                 operators: FieldFilterParameterBinding::ORDINAL_OPERATORS
             ),
             new ImportFilterParameterBinding(),
+            new TravelTimesParameterBinding(),
             new LimitParameterBinding(),
         );
     }

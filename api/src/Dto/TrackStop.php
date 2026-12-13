@@ -20,6 +20,9 @@
 
 namespace App\Dto;
 
+use OpenApi\Attributes as OA;
+use Symfony\Component\Serializer\Attribute\Groups;
+
 #[ContentType('vnd.cojedzie.track.stop')]
 class TrackStop implements Fillable, Dto
 {
@@ -39,6 +42,14 @@ class TrackStop implements Fillable, Dto
      * Track that this stop is part of.
      */
     private ?Track $track = null;
+
+    /**
+     * Travel time from the track's first stop, in seconds: the median over the planned trips of the track on the day
+     * asked for, null when none of them calls here. Only with include=travel-time.
+     */
+    #[Groups(['include:travel-time'])]
+    #[OA\Property(type: 'integer', nullable: true, example: 420)]
+    private ?int $travelTime = null;
 
     public function getStop(): Stop
     {
@@ -68,5 +79,15 @@ class TrackStop implements Fillable, Dto
     public function setTrack(?Track $track): void
     {
         $this->track = $track;
+    }
+
+    public function getTravelTime(): ?int
+    {
+        return $this->travelTime;
+    }
+
+    public function setTravelTime(?int $travelTime): void
+    {
+        $this->travelTime = $travelTime;
     }
 }
