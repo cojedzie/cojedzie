@@ -51,4 +51,20 @@ final class SluggerTest extends TestCase
             ]),
         );
     }
+
+    public function testNoRecordGetsAReservedSlug(): void
+    {
+        $this->assertSame(
+            [
+                'a::1' => 'lines-2',
+                'a::2' => 'lines-3',
+                'a::3' => 'oliwa',
+            ],
+            new Slugger()->unique([
+                'a::2' => 'lines',
+                'a::1' => 'lines',
+                'a::3' => 'oliwa',
+            ], reserved: ['lines']),
+        );
+    }
 }
