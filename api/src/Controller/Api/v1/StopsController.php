@@ -33,12 +33,14 @@ use App\Filter\Binding\Http\ParameterBinding;
 use App\Filter\Binding\Http\ParameterBindingGroup;
 use App\Filter\Binding\Http\ParameterBindingProvider;
 use App\Filter\Binding\Http\RelatedFilterParameterBinding;
+use App\Filter\Binding\Http\SlugOrIdParameterBinding;
 use App\Filter\Requirement\EmbedDestinations;
 use App\Filter\Requirement\FieldFilter;
 use App\Filter\Requirement\FieldFilterOperator;
 use App\Filter\Requirement\IdConstraint;
 use App\Filter\Requirement\RelatedFilter;
 use App\Filter\Requirement\Requirement;
+use App\Filter\Requirement\SlugOrIdConstraint;
 use App\Provider\DepartureRepository;
 use App\Provider\StopRepository;
 use App\Provider\TrackRepository;
@@ -89,9 +91,9 @@ class StopsController extends Controller
     }
 
     /**
-     * Get information about specific stop.
+     * Get information about specific stop, named by its slug or its id.
      */
-    #[Route(path: '/{stop}', name: 'details', methods: ['GET'], options: ['version' => '1.2'])]
+    #[Route(path: '/{stop}', name: 'details', methods: ['GET'], options: ['version' => '1.3'])]
     #[OA\Response(
         response: 200,
         description: 'Stop details.',
@@ -103,12 +105,12 @@ class StopsController extends Controller
     #[OA\Response(response: 404, description: 'Stop not found.')]
     public function one(
         StopRepository $stopRepository,
-        #[IdConstraintParameterBinding(parameter: 'stop', from: ['attributes'])]
-        IdConstraint $id,
+        #[SlugOrIdParameterBinding(parameter: 'stop')]
+        SlugOrIdConstraint $named,
         #[DestinationsParameterBinding(always: true)]
         EmbedDestinations $embed,
     ): Response {
-        $stop = $stopRepository->first($id, $embed);
+        $stop = $stopRepository->first($named, $embed);
 
         if ($stop === null) {
             throw new NotFoundHttpException('Stop not found.');
