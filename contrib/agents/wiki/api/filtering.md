@@ -18,6 +18,7 @@ Marker interface `Requirement`; all implementations are immutable.
 | Requirement | Meaning |
 |---|---|
 | `IdConstraint($id)` | id equals a string, or is in an array (`isMultiple()`). Ids are **provider-local** (no `provider::` prefix). |
+| `SlugOrIdConstraint($value)` | The record a URL names: the provider's record whose slug the value is, else the one whose id it is, so a slug wins over an id that looks the same (a line symbol `8` can be a line id). Handled by `SlugOrIdDatabaseHandler`, registered by `GenericStopRepository`; it works on any entity with a `slug` field, see [dto-and-entities.md](dto-and-entities.md#slugs). |
 | `FieldFilter($field, $value, FieldFilterOperator, options)` | Compare a DTO field. Option `case_sensitive` (default `false`). `$field` is the **DTO** field name, mapped to an entity field by the handler. |
 | `FieldFilterOperator` (enum) | `Equals`, `NotEquals`, `Less`, `LessOrEqual`, `Greater`, `GreaterOrEqual`, `In`, `NotIn`, `Contains`, `BeginsWith`, `EndsWith`, with `is*Operator()` category helpers. |
 | `RelatedFilter($reference, ?$relationship)` | Restrict to records related to one or many `Referable` DTOs (e.g. `Stop::reference('123')`). Relationship defaults to the DTO class of the reference; it can also be a string key such as `'stop'` or `'destination'`. |
@@ -52,6 +53,7 @@ resources (`?embed=destinations`), `include` adds fields computed on request (`?
 | Binding | Request syntax → requirement |
 |---|---|
 | `IdConstraintParameterBinding(parameter: 'id', from: ['query'], isMultiple)` | `?id=1` (or `?id=1,2` when `isMultiple`) → `IdConstraint`. `from: ['attributes']` reads a route placeholder. |
+| `SlugOrIdParameterBinding(parameter)` | A route placeholder → `SlugOrIdConstraint`. Used by the stop details (`/stops/{stop}`, version 1.3); the other stop endpoints take ids, which clients get from the details. |
 | `FieldFilterParameterBinding(parameter, field, defaultOperator, operators, documentation, options)` | `?name=foo` uses `defaultOperator`; `?name:begins=foo` picks an operator by suffix. Suffix sets: `EQUALITY_OPERATORS` (`eq`, `not`), `SET_OPERATORS` (`in`, `not-in`), `STRING_OPERATORS` (+ `contains`, `begins`, `ends`), `ORDINAL_OPERATORS` (+ `le`, `leq`, `ge`, `geq`), `DEFAULT_OPERATORS` (ordinal + string). |
 | `RelatedFilterParameterBinding(resource: Stop::class, parameter, relationship, from)` | `?stop=1,2` → `RelatedFilter([Stop::reference('1'), ...])`. With `['attributes', 'query']` the route placeholder and the query merge (`/tracks/a/stops?track=B` also adds B's stops; `/stops/a/timetable?stop=b` → both). |
 | `LimitParameterBinding(defaultLimit: 20, maxLimit: 100)` | `?limit=&offset=` → a `LimitConstraint`, limit clamped to `[0, maxLimit]`. The timetable uses `(1000, 1000)`. |
@@ -119,6 +121,7 @@ Defaults:
 | `RelatedFilter` | `RelatedFilterDatabaseGenericHandler` | — |
 | `Embed` | `GenericWithDatabaseHandler` | `RefsEmbedHandler` |
 | `ValidityConstraint` | `ValidityDatabaseHandler` (registered by `GenericTrackRepository`) | — |
+| `SlugOrIdConstraint` | `SlugOrIdDatabaseHandler` (registered by `GenericStopRepository`) | — |
 | `TrackKindConstraint` | `TrackKindDatabaseHandler` (registered by `GenericTrackRepository` and `GenericTimetableRepository`) | — |
 | `IncludeTravelTimes` | `IncludeTravelTimesDatabaseHandler` (registered by `GenericTrackRepository`) | — |
 
