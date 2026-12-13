@@ -34,8 +34,8 @@ export const TIMETABLE_PAGE_SIZE = 1000;
 
 export type TimetableDayQuery = {
     stop: string;
-    /** Only this line's entries */
-    line?: string;
+    /** Only these lines' entries; all of them without any */
+    lines?: string[];
     /** The day in the provider's time zone */
     date: Temporal.PlainDate;
 };
@@ -49,12 +49,12 @@ type Client = ApiClient<Endpoints, "provider">;
  */
 export async function fetchTimetableDay(
     client: Client,
-    { stop, line, date }: TimetableDayQuery,
+    query: TimetableDayQuery,
     tracks?: Track[],
 ): Promise<Departure[]> {
     const [entries, known] = await Promise.all([
-        fetchEntries(client, { stop, line, date }),
-        tracks ?? fetchStopTracks(client, stop),
+        fetchEntries(client, query),
+        tracks ?? fetchStopTracks(client, query.stop),
     ]);
     const lines = new Map(known.map(track => [track.line.id, track.line]));
 
@@ -67,13 +67,14 @@ export async function fetchTimetableDay(
     }));
 }
 
-async function fetchEntries(client: Client, { stop, line, date }: TimetableDayQuery) {
+async function fetchEntries(client: Client, { stop, lines, date }: TimetableDayQuery) {
     const entries = [];
 
     for (let offset = 0; ; offset += TIMETABLE_PAGE_SIZE) {
         const query: UrlParams = { date: date.toString(), day: TIMETABLE_DAY_MODE };
-        if (line) {
-            query.line = line;
+        // the API takes a comma-separated list
+        if (lines?.length) {
+            query.line = lines.join(",");
         }
 
         const { data } = await client.get("v1_stop_timetable", {

@@ -39,6 +39,26 @@ export function timetableDateQuery(date: Temporal.PlainDate, today: Temporal.Pla
     return date.equals(today) ? {} : { date: date.toString() };
 }
 
+/**
+ * The lines a stop's timetable is limited to, from its `?line=` listing them separated by commas (`?line=2,11`); none,
+ * for all of the stop's lines, without one.
+ */
+export function timetableLinesFromQuery(value: unknown): string[] {
+    const values = Array.isArray(value) ? value : [value];
+    const lines = values
+        .filter((list): list is string => typeof list === "string")
+        .flatMap(list => list.split(","))
+        .map(line => line.trim())
+        .filter(line => line !== "");
+
+    return [...new Set(lines)];
+}
+
+/** The `?line=` of a stop's timetable limited to the lines, separated by commas: none for all of them. */
+export function timetableLinesQuery(lines: string[]): { line?: string } {
+    return lines.length > 0 ? { line: lines.join(",") } : {};
+}
+
 function parseDate(value: unknown): Temporal.PlainDate | undefined {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         return undefined;

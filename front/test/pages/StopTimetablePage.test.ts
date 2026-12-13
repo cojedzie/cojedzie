@@ -138,6 +138,20 @@ describe("StopTimetablePage", () => {
         expect(wrapper.find(".timetable").attributes("data-line-fixed")).toBe("true");
     });
 
+    it("shows the day of the lines a stop's timetable is limited to, keeping them with another date", async () => {
+        const { wrapper, router } = await mountPage("/trojmiasto/timetable/stops/s1?line=l6,l8&date=2026-11-13");
+
+        expect(timetableQueries()).toEqual([expect.objectContaining({ date: "2026-11-13", line: "l6,l8" })]);
+        // several lines are grouped as the rider likes, like all of them
+        expect(wrapper.find(".timetable").attributes("data-line-fixed")).toBe("false");
+
+        await wrapper.find(".next-day").trigger("click");
+        await flushPromises();
+
+        expect(router.currentRoute.value.query).toEqual({ line: "l6,l8", date: "2026-11-14" });
+        expect(timetableQueries()[1]).toMatchObject({ date: "2026-11-14", line: "l6,l8" });
+    });
+
     it("puts another date picked in the URL and fetches its day", async () => {
         const { wrapper, router } = await mountPage("/trojmiasto/timetable/stops/s1?date=2026-11-13");
 

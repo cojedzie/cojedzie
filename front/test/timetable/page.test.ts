@@ -19,7 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { Temporal } from "@/time";
-import { timetableDateFromQuery, timetableDateQuery } from "@/timetable";
+import { timetableDateFromQuery, timetableDateQuery, timetableLinesFromQuery } from "@/timetable";
 
 const today = Temporal.PlainDate.from("2026-11-10");
 const range = { from: Temporal.PlainDate.from("2026-11-08"), to: Temporal.PlainDate.from("2026-11-22") };
@@ -53,5 +53,19 @@ describe("timetableDateQuery", () => {
 
     it("names any other day", () => {
         expect(timetableDateQuery(Temporal.PlainDate.from("2026-11-14"), today)).toEqual({ date: "2026-11-14" });
+    });
+});
+
+describe("timetableLinesFromQuery", () => {
+    it("is every line the query lists, separated by commas, each once", () => {
+        expect(timetableLinesFromQuery("2,11,2")).toEqual(["2", "11"]);
+        expect(timetableLinesFromQuery("2")).toEqual(["2"]);
+        expect(timetableLinesFromQuery("2,,11,")).toEqual(["2", "11"]);
+    });
+
+    it("is none, for all of the stop's lines, without a line", () => {
+        expect(timetableLinesFromQuery(undefined)).toEqual([]);
+        expect(timetableLinesFromQuery([null, ""])).toEqual([]);
+        expect(timetableLinesFromQuery(",")).toEqual([]);
     });
 });

@@ -49,15 +49,22 @@ function client(pages: unknown[][]) {
 }
 
 describe("fetching a timetable day", () => {
-    it("asks for the day of a stop, optionally of one line, in the day mode", async () => {
+    it("asks for the day of a stop, optionally of some of its lines, in the day mode", async () => {
         const api = client([[]]);
+        const date = Temporal.PlainDate.from("2026-11-13");
 
-        await fetchTimetableDay(api as never, { stop: "s", line: "l6", date: Temporal.PlainDate.from("2026-11-13") });
+        await fetchTimetableDay(api as never, { stop: "s", lines: ["l6", "l8"], date });
 
         expect(api.get).toHaveBeenCalledWith("v1_stop_timetable", {
             version: "^1.0",
             params: { stop: "s" },
-            query: { date: "2026-11-13", day: TIMETABLE_DAY_MODE, line: "l6", limit: TIMETABLE_PAGE_SIZE, offset: 0 },
+            query: {
+                date: "2026-11-13",
+                day: TIMETABLE_DAY_MODE,
+                line: "l6,l8",
+                limit: TIMETABLE_PAGE_SIZE,
+                offset: 0,
+            },
         });
     });
 
