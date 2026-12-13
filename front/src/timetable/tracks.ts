@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { Line, Stop, Track } from "@/model";
+import { isStopParam, type Line, type Stop, type Track } from "@/model";
 
 /** The order riders pick a line's tracks in: the main ones first, then the side ones, each kind in the API's order. */
 export function orderTracks(tracks: Track[]): Track[] {
@@ -30,7 +30,7 @@ export function orderTracks(tracks: Track[]): Track[] {
 type TrackChoice = {
     /** The page's `?track=` */
     query: unknown;
-    /** The open stop, if any */
+    /** The open stop as the URL names it (its slug or id), if any */
     stop?: string;
 };
 
@@ -48,7 +48,7 @@ export function chooseTrack(tracks: Track[], { query, stop }: TrackChoice): Trac
 
 /** The first track through the stop, main before side, judged by the tracks' stops. */
 function trackThroughStop(tracks: Track[], stop: string): Track | undefined {
-    return orderTracks(tracks).find(track => track.stops?.some(({ id }) => id === stop));
+    return orderTracks(tracks).find(track => track.stops?.some(other => isStopParam(other, stop)));
 }
 
 /**

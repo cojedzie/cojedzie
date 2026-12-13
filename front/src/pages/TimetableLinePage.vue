@@ -24,7 +24,7 @@ import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue"
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import api from "@/api";
-import { convertTimetableRange, type Line, type Stop, type Track } from "@/model";
+import { convertTimetableRange, isStopParam, stopParam, type Line, type Stop, type Track } from "@/model";
 import {
     chooseTrack,
     fetchLine,
@@ -121,7 +121,7 @@ const track = computed({
         const paired = open && pairedStop(open, next);
 
         void router.replace(
-            paired ? { name: route.name, params: { ...route.params, stop: paired.id }, query } : { query },
+            paired ? { name: route.name, params: { ...route.params, stop: stopParam(paired) }, query } : { query },
         );
     },
 });
@@ -170,7 +170,7 @@ function openStop(): Stop | undefined {
 
     return id === undefined
         ? undefined
-        : found.value?.tracks.flatMap(track => track.stops ?? []).find(stop => stop.id === id);
+        : found.value?.tracks.flatMap(track => track.stops ?? []).find(stop => isStopParam(stop, id));
 }
 
 // a route shown anew (a line loaded, another direction) starts at the open stop, when it scrolls on its own and the

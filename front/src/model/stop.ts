@@ -23,6 +23,8 @@ import { uniq } from "lodash";
 
 export interface Stop {
     id: string;
+    /** What the stop's pages are named by in URLs, "piotrkowska-02"; null or missing from older nodes, see `stopParam` */
+    slug?: string | null;
     name: string;
     description?: string;
     location?: Location;
@@ -30,6 +32,16 @@ export interface Stop {
     variant?: string;
     group?: string;
     $type: "vnd.cojedzie.stop";
+}
+
+/** What a URL names the stop by: its slug, or its id when a node gives it none */
+export function stopParam(stop: Pick<Stop, "id" | "slug">): string {
+    return stop.slug || stop.id;
+}
+
+/** Whether the stop is the one a URL names, by its slug or its id */
+export function isStopParam(stop: Pick<Stop, "id" | "slug">, param: unknown): boolean {
+    return param !== undefined && (param === stop.id || param === stop.slug);
 }
 
 export type HasDestinations = {

@@ -34,6 +34,12 @@ describe("timetable breadcrumbs", () => {
         ]);
     });
 
+    it("names a stop the URL names by its slug", () => {
+        expect(
+            labels("/trojmiasto/timetable/stops/brama-wyzynna-01", { stop: { ...stop, slug: "brama-wyzynna-01" } }),
+        ).toEqual(["Rozkład", "Brama Wyżynna 01"]);
+    });
+
     it("names a stop without a code by its name alone", () => {
         expect(labels("/trojmiasto/timetable/stops/s1", { stop: { ...stop, variant: undefined } })).toEqual([
             "Rozkład",
