@@ -25,6 +25,8 @@ Marker interface `Requirement`; all implementations are immutable.
 | `Embed($relationship)` | Load an optional relation into the result (e.g. `destinations`, `track`, `$refs.stops`). |
 | `EmbedDestinations(DestinationTracks)` | The `destinations` embed of stops, saying which tracks through a stop they come from: `All` (every passenger track, the default) or `Main` (each line's main tracks, or its side ones when the line has no main track through the stop). Handled by `EmbedDestinationsDatabaseHandler`, which treats a plain `Embed('destinations')` as `All`. |
 | `TimetableDay(?$date, DayMode)` | Timetable entries of a day in the provider's time zone (ADR 0029): `Calendar` (departure between the local midnights, so 23 or 25 h over DST), `Service` (`trip.serviceDate`), `Extended` (either). Handled by `TimetableDayDatabaseHandler`, which reads the zone from meta `timezone` (`GenericTimetableRepository::withTimezone()`, given `Provider::getTimezone()`) and today from the clock. |
+| `IncludeField($field)` | Add a field computed on request to the result (e.g. `travel-time`), serialized with the group `include:<field>`. Unlike `Embed`, it nests no related resource. |
+| `IncludeTravelTimes(?$date)` | The `travel-time` include of track stops for a service day (Y-m-d, null = today in the provider's zone), an `IncludeField`. Handled by `IncludeTravelTimesDatabaseHandler` (post-processing, registered by `GenericTrackRepository`), which reads the zone from meta `timezone` (`GenericTrackRepository::withTimezone()`) and the times from `Service\TravelTimes`, see [dto-and-entities.md](dto-and-entities.md#travel-times). |
 | `ValidityConstraint($at)` | Only versioned records valid at a moment (`ValidityAwareInterface`). Track repositories add one for now unless the requirements carry one; the `destinations` embed uses tracks valid now. |
 | `TrackKindConstraint(...TrackKind)` | Only tracks of the given kinds, or the track stops and timetable entries on them (ADR 0031). `GenericTrackRepository` (tracks and track stops) and `GenericTimetableRepository` (entries and departures) add `TrackKindConstraint::passenger()` (main and side) unless the requirements carry one, so depot runs never reach riders; the `destinations` embed applies it too. `TrackKindDatabaseHandler` reaches the track from meta `entity` with its own joins. |
 
@@ -43,6 +45,10 @@ controllers never check requirements themselves. Requirement objects refuse inva
 array in a binding's `documentation` is turned into `Schema`/`Items` objects and passed to the `Parameter`
 constructor (see the swagger-php notes in [architecture.md](architecture.md#api-docs)).
 
+Strings in URLs are **kebab-case**: path segments, query parameter names and their values (`?include=travel-time`,
+`?day=service`). JSON field names stay camelCase (`travelTime`). Two parameters add to a result: `embed` nests related
+resources (`?embed=destinations`), `include` adds fields computed on request (`?include=travel-time`).
+
 | Binding | Request syntax → requirement |
 |---|---|
 | `IdConstraintParameterBinding(parameter: 'id', from: ['query'], isMultiple)` | `?id=1` (or `?id=1,2` when `isMultiple`) → `IdConstraint`. `from: ['attributes']` reads a route placeholder. |
@@ -50,7 +56,9 @@ constructor (see the swagger-php notes in [architecture.md](architecture.md#api-
 | `RelatedFilterParameterBinding(resource: Stop::class, parameter, relationship, from)` | `?stop=1,2` → `RelatedFilter([Stop::reference('1'), ...])`. With `['attributes', 'query']` the route placeholder and the query merge (`/tracks/a/stops?track=B` also adds B's stops; `/stops/a/timetable?stop=b` → both). |
 | `LimitParameterBinding(defaultLimit: 20, maxLimit: 100)` | `?limit=&offset=` → a `LimitConstraint`, limit clamped to `[0, maxLimit]`. The timetable uses `(1000, 1000)`. |
 | `EmbedParameterBinding(allowed: [...])` | `?embed=a,b` → one `Embed` per **allowed** value; unknown values are silently dropped. |
+| `IncludeParameterBinding(allowed: [...])` | `?include=a,b` → one `IncludeField` per **allowed** value; unknown values are silently dropped, like unknown embeds. |
 | `DestinationsParameterBinding(always: false)` | `?embed=destinations&destinations=all\|main` → `EmbedDestinations`; `always: true` embeds without `?embed` (stop details). An unknown or listed `destinations` → 400. Used by the stop list, stop groups and stop details, whose short lists in the frontend ask for `main`. |
+| `TravelTimesParameterBinding()` | `?include=travel-time&date=Y-m-d` → `IncludeTravelTimes` (date null = today); a malformed `date` → 400, `date` without the include is ignored. Used by both track stop endpoints (`TrackStopsController::getParameterBindings()`). |
 | `ImportFilterParameterBinding()` | `FieldFilter` on `import` with equality operators (`?import=<uuid>`). |
 | `TimetableScopeParameterBinding()` | `stop`, `line`, `track` and `trip` related filters from the route or the query (lists add up); none of them → 400 `Should specify at least one of stop, line, track, trip.` (`InvalidParameterException::noneOf()`). |
 | `TimetableTimeParameterBinding()` | `?date=Y-m-d&day=calendar\|service\|extended` → `TimetableDay` (date null = today), or `?from=&to=` (ISO 8601 with offset, its `+` URL-encoded as `%2B` or `Z`, `from < to`) → two `FieldFilter`s on `departure`. Mixing them, one end of a range or a malformed value → 400. |
@@ -112,6 +120,7 @@ Defaults:
 | `Embed` | `GenericWithDatabaseHandler` | `RefsEmbedHandler` |
 | `ValidityConstraint` | `ValidityDatabaseHandler` (registered by `GenericTrackRepository`) | — |
 | `TrackKindConstraint` | `TrackKindDatabaseHandler` (registered by `GenericTrackRepository` and `GenericTimetableRepository`) | — |
+| `IncludeTravelTimes` | `IncludeTravelTimesDatabaseHandler` (registered by `GenericTrackRepository`) | — |
 
 Subclasses extend the map in `protected static function getHandlers()` (always `array_merge(parent::getHandlers(), …)`).
 Default requirements are added with `DatabaseRepository::withDefaults($requirements, ...$defaults)`, which skips a

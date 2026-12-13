@@ -23,7 +23,9 @@ declare(strict_types=1);
 namespace App\Tests\Behat\Context;
 
 use App\Dto\TrackKind;
+use App\Service\IdUtils;
 use App\Tests\Behat\Support\ApiClient;
+use App\Tests\Behat\Support\FrozenTime;
 use App\Tests\Behat\Support\Provider\TestProvider;
 use App\Tests\Behat\Support\TestData;
 use Behat\Behat\Context\Context;
@@ -39,6 +41,8 @@ final readonly class TrackContext implements Context
     public function __construct(
         private TestData $data,
         private ApiClient $client,
+        private FrozenTime $time,
+        private IdUtils $ids,
     ) {
     }
 
@@ -88,6 +92,76 @@ final readonly class TrackContext implements Context
             $expected->getHash(),
             $actual,
             'Actual: ' . json_encode($actual, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+        );
+    }
+
+    /**
+     * Trips along the line's first track, a row each: the columns are the track's stops in order, the cells the
+     * departure times ("HH:MM") on the service day.
+     */
+    #[Given('trips of line :line on :date call at:')]
+    public function tripsOfLineCallAt(string $line, string $date, TableNode $trips): void
+    {
+        $track = $this->data->firstTrackOf($line);
+
+        foreach ($trips->getHash() as $trip) {
+            $this->data->run(
+                $track,
+                array_map(fn (string $time) => $this->time->moment("$date $time"), array_values($trip)),
+                $date,
+            );
+        }
+
+        $this->data->flush();
+    }
+
+    #[When('I list the stops of line :line with travel times')]
+    public function iListTheStopsOfLineWithTravelTimes(string $line): void
+    {
+        $this->listStopsWithTravelTimes($line, []);
+    }
+
+    #[When('I list the stops of line :line with travel times on :date')]
+    public function iListTheStopsOfLineWithTravelTimesOn(string $line, string $date): void
+    {
+        $this->listStopsWithTravelTimes($line, ['date' => $date]);
+    }
+
+    /**
+     * Compares the stops' ids and travel times in seconds, an empty cell for none, in the order of the track (the API
+     * doesn't order track stops).
+     */
+    #[Then('I should see travel times:')]
+    public function iShouldSeeTravelTimes(TableNode $expected): void
+    {
+        $response = $this->client->lastResponse();
+        Assert::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+
+        $actual = $this->client->json()
+            |> c\sortBy(fn (array $stop) => $stop['order'])
+            |> c\map(fn (array $stop) => [
+                'stop'        => $stop['stop']['id'],
+                'travel time' => isset($stop['travelTime']) ? (string) $stop['travelTime'] : '',
+            ])
+            |> c\values();
+
+        Assert::assertSame(
+            $expected->getHash(),
+            $actual,
+            'Actual: ' . json_encode($actual, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+        );
+    }
+
+    /**
+     * @param array<string, string> $query
+     */
+    private function listStopsWithTravelTimes(string $line, array $query): void
+    {
+        $track = $this->ids->strip($this->data->firstTrackOf($line)->getId());
+
+        $this->client->get(
+            sprintf('/api/v1/%s/tracks/%s/stops', TestProvider::IDENTIFIER, $track),
+            ['include' => 'travel-time', ...$query],
         );
     }
 }

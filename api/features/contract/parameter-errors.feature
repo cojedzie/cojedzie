@@ -162,3 +162,13 @@ Feature: Parameter errors
       "Oliwa"
       """
     Then the response status should be 400
+
+  Scenario Outline: A malformed day of travel times is a bad request
+    When I request "/api/v1/test/<endpoint>"
+    Then the response status should be 400
+    And the response's "detail" should contain "Invalid date parameter"
+
+    Examples:
+      | endpoint                                             |
+      | tracks/6-1/stops?include=travel-time&date=2026-13-01 |
+      | track-stops?include=travel-time&date=tomorrow        |

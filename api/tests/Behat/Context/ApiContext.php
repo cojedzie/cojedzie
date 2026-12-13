@@ -225,6 +225,14 @@ final readonly class ApiContext implements Context
         }
     }
 
+    #[Then('no item should have the field :field')]
+    public function noItemShouldHaveTheField(string $field): void
+    {
+        foreach ($this->client->json() as $index => $item) {
+            Assert::assertArrayNotHasKey($field, $item, sprintf('Item %d has the field "%s".', $index, $field));
+        }
+    }
+
     private function assertNonEmptyList(mixed $value, string $what): void
     {
         Assert::assertTrue(is_array($value) && array_is_list($value), sprintf('Expected %s to be a JSON list.', $what));

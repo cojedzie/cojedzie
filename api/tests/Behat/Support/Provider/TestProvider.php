@@ -121,7 +121,7 @@ final readonly class TestProvider implements Provider
     #[\Override]
     public function getTrackRepository(): TrackRepository
     {
-        return $this->tracks->withProvider($this->entity());
+        return $this->tracks->withProvider($this->entity())->withTimezone($this->getTimezone());
     }
 
     #[\Override]

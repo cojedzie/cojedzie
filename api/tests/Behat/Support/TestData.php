@@ -62,6 +62,11 @@ final class TestData
     private int $trips   = 0;
 
     /**
+     * @var array<string, TrackEntity> the first track of each line, by the line's symbol
+     */
+    private array $firstTracks = [];
+
+    /**
      * @var array<string, TrackEntity> tracks of departures, by line, stop, destination and kind
      */
     private array $routes = [];
@@ -143,7 +148,15 @@ final class TestData
 
         $track->setStopsInTrack($stopsInTrack);
 
+        $this->firstTracks[$lineSymbol] ??= $track;
+
         return $track;
+    }
+
+    public function firstTrackOf(string $lineSymbol): TrackEntity
+    {
+        return $this->firstTracks[$lineSymbol]
+            ?? throw new \InvalidArgumentException("Line '$lineSymbol' has no track.");
     }
 
     /**
@@ -168,27 +181,44 @@ final class TestData
         $route = sprintf('%s|%s|%s|%s', $lineSymbol, $stopId, $destination, $kind->value);
         $track = $this->routes[$route] ??= $this->track($lineSymbol, [$stopId, $destination], kind: $kind);
 
+        return $this->run(
+            $track,
+            [$departure, $departure->clone()->addMinutes(5)],
+            $serviceDay ?? $departure->clone()->tz(self::TIMEZONE)->format('Y-m-d'),
+        );
+    }
+
+    /**
+     * A trip along the track, calling at each of its stops at the given time.
+     *
+     * @param Carbon[] $departures one for each of the track's stops, in order
+     * @param string   $serviceDay Y-m-d
+     */
+    public function run(TrackEntity $track, array $departures, string $serviceDay): TripEntity
+    {
         $trip = new TripEntity();
         $trip->fill([
             'id'          => $this->ids->generate(TestProvider::IDENTIFIER, sprintf('trip-%d', ++$this->trips)),
             'track'       => $track,
             'operator'    => $this->operator(),
-            'serviceDate' => new \DateTimeImmutable(
-                $serviceDay ?? $departure->clone()->tz(self::TIMEZONE)->format('Y-m-d'),
-            ),
+            'serviceDate' => new \DateTimeImmutable($serviceDay),
         ]);
         $this->persist($trip);
 
-        $times = [$departure, $departure->clone()->addMinutes(5)];
+        $stopsInTrack = [...$track->getStopsInTrack()];
+        if (count($stopsInTrack) !== count($departures)) {
+            throw new \InvalidArgumentException('A trip calls at each stop of its track once.');
+        }
+
         $stops = [];
-        foreach ([$stopId, $destination] as $order => $id) {
+        foreach (array_values($departures) as $order => $time) {
             $stop = new TripStopEntity();
             $stop->fill([
-                'stop'      => $this->stops[$id] ?? throw new \InvalidArgumentException("Unknown stop '$id'."),
+                'stop'      => $stopsInTrack[$order]->getStop(),
                 'trip'      => $trip,
                 'order'     => $order + 1,
-                'arrival'   => $times[$order]->clone()->tz('UTC'),
-                'departure' => $times[$order]->clone()->tz('UTC'),
+                'arrival'   => $time->clone()->tz('UTC'),
+                'departure' => $time->clone()->tz('UTC'),
             ]);
             $stop->setImport($this->import());
 

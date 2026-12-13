@@ -6,6 +6,7 @@ use App\Dto\CollectionResult;
 use App\Dto\Links\CollectionLinks;
 use App\Dto\Links\Link;
 use App\Filter\Requirement\Embed;
+use App\Filter\Requirement\IncludeField;
 use App\Utility\IterableUtils;
 use Symfony\Component\HttpFoundation\AcceptHeader;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -78,6 +79,10 @@ class ApiResponseFactory
         foreach ($requirements as $requirement) {
             if ($requirement instanceof Embed) {
                 $groups[] = sprintf('embed:%s', $requirement->getRelationship());
+            }
+
+            if ($requirement instanceof IncludeField) {
+                $groups[] = sprintf('include:%s', $requirement->field);
             }
         }
 

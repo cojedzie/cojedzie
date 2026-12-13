@@ -25,8 +25,10 @@ use App\Dto\Track;
 use App\Dto\TrackStop;
 use App\Entity\TrackEntity;
 use App\Entity\TrackStopEntity;
+use App\Filter\Handler\Database\IncludeTravelTimesDatabaseHandler;
 use App\Filter\Handler\Database\TrackKindDatabaseHandler;
 use App\Filter\Handler\Database\ValidityDatabaseHandler;
+use App\Filter\Requirement\IncludeTravelTimes;
 use App\Filter\Requirement\Requirement;
 use App\Filter\Requirement\TrackKindConstraint;
 use App\Filter\Requirement\ValidityConstraint;
@@ -39,6 +41,11 @@ use Psr\Clock\ClockInterface;
 
 class GenericTrackRepository extends DatabaseRepository implements TrackRepository
 {
+    /**
+     * Time zone of the provider, in which the days of travel times are dates.
+     */
+    private ?\DateTimeZone $timezone = null;
+
     public function __construct(
         EntityManagerInterface $em,
         IdUtils $id,
@@ -47,6 +54,14 @@ class GenericTrackRepository extends DatabaseRepository implements TrackReposito
         private readonly ClockInterface $clock,
     ) {
         parent::__construct($em, $id, $converter, $handlerProviderFactory);
+    }
+
+    public function withTimezone(\DateTimeZone $timezone): static
+    {
+        $result           = clone $this;
+        $result->timezone = $timezone;
+
+        return $result;
     }
 
     #[\Override]
@@ -58,9 +73,10 @@ class GenericTrackRepository extends DatabaseRepository implements TrackReposito
             ->select(['track_stop']);
 
         return $this->allFromQueryBuilder($builder, $this->riderFacingByDefault($requirements), [
-            'alias'  => 'track_stop',
-            'entity' => TrackStopEntity::class,
-            'type'   => TrackStop::class,
+            'alias'    => 'track_stop',
+            'entity'   => TrackStopEntity::class,
+            'type'     => TrackStop::class,
+            'timezone' => $this->timezone,
         ]);
     }
 
@@ -85,6 +101,7 @@ class GenericTrackRepository extends DatabaseRepository implements TrackReposito
         return array_merge(parent::getHandlers(), [
             ValidityConstraint::class  => ValidityDatabaseHandler::class,
             TrackKindConstraint::class => TrackKindDatabaseHandler::class,
+            IncludeTravelTimes::class  => IncludeTravelTimesDatabaseHandler::class,
         ]);
     }
 

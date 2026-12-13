@@ -46,7 +46,7 @@ and `TripStopEntity` also carries `arrival`/`departure`.
 | `TrackEntity` | `Track` | `stops` (flattened from `stopsInTrack[].stop`), `line`, `origin` (= `origin.stop`, column `track.origin_id`), `destination` (= `final.stop`, column `track.final_id`); both are stored, set from the first and last of `stopsInTrack` by `setStopsInTrack()` or by the importer, so listing tracks loads no stops in track, `kind` (`TrackKind`: `main`, `side`, `non-passenger`; column `track.kind`, default `side`, ADR 0031) |
 | `StopEntity` | `Stop` | lat/lon → `Location`; `destinations` only filled by an embed |
 | `TripEntity` | `Trip` | `timetable` (from `stops`), `track`, `serviceDay` (from `service_date`, Y-m-d in the provider's zone) |
-| `TrackStopEntity` | `TrackStop` | `stop`, `track`, `order` |
+| `TrackStopEntity` | `TrackStop` | `stop`, `track`, `order`; `travelTime` only with `include=travel-time`, see [Travel times](#travel-times) |
 | `TripStopEntity` | `TimetableEntry` | `arrival`, `departure`, `stop`, `order`, `track` (via trip), `trip` |
 | `Federation\FederatedConnectionEntity` | `Federation\Node` | `ConnectionConverter` (also deserializes stored `Status\Aggregated`) |
 | *(service)* `App\Provider\Provider` | `Dto\Provider` | `ProviderConverter` — converts the provider service, not `ProviderEntity`; `timetable` (`TimetableRange`, from `TimetableRepository::range()`), `timezone` (IANA name, from `Provider::getTimezone()`) |
@@ -57,6 +57,25 @@ and `Departure.state` is `DepartureState` (`planned`, `realtime`, `departed`).
 
 DTOs that have no entity: `Departure`, `Vehicle`, `Message`, `Destination` (stop + lines, built by
 `EmbedDestinationsDatabaseHandler`), `StopGroup`, `CollectionResult`, `Links`, `Status\*`.
+
+## Travel times
+
+A **travel time** (`contrib/GLOSSARY.md`) is how long a track's vehicles take from its first stop to one of its stops:
+`TrackStop.travelTime`, in whole seconds (like `Departure.delay`), the median over the planned trips of the track whose
+service day is the date asked for (`?date=`, today in the provider's zone by default), of the trip's departure at the
+stop minus its departure at the track's first stop. Clients subtract two of them for the time between two stops. It
+is `null` for a stop no trip of the day calls at, so for every stop when the day has no trips of the track. Only
+`/tracks/{track}/stops` and `/track-stops` include it (`include=travel-time`, serialization group
+`include:travel-time`; the JSON field stays camelCase like every other); the tracks list's `embed=stops` gives `Stop`s,
+which have no place for it.
+
+- `Service\TravelTimes::median()` is the pure computation (unit-tested in `tests/Service/TravelTimesMedianTest`).
+  Track stops and trip stops are numbered differently (the importer renumbers a track's stops, trip stops keep the
+  feed's sequence), so they are matched by stop and, for a loop calling at a stop twice, by how many times the stop
+  was called at before. A trip that doesn't call at the track's first stop is left out; an even number of trips
+  gives the mean of the two middle ones, rounded.
+- `TravelTimes::ofTrack()` reads the track's stops and the day's trip stops (two DQL queries with array hydration)
+  and gives a `Map` from the track stop's order to seconds.
 
 ## Converters (`src/DataConverter`)
 
@@ -104,8 +123,9 @@ bind as query parameters. Supporting another DTO in `RelatedFilter` requires add
   every property without explicit `#[Groups]` into `default`. A property in a non-default group (e.g.
   `Stop::$destinations` → `embed:destinations`, `Line` → `full`) is only serialized when a controller passes
   that group in the context. `ApiResponseFactory::extractGroupsFromRequirements()` maps each `Embed(x)` to
-  group `embed:x`. Currently only `StopGroupsController` passes these groups. Check this before relying on
-  an embed showing up in another endpoint's output.
+  group `embed:x` and each `IncludeField(x)` to group `include:x` (`TrackStop::$travelTime` →
+  `include:travel-time`). Only `StopsController`, `StopGroupsController` and the track stop endpoints pass these
+  groups. Check this before relying on an embed or include showing up in another endpoint's output.
 - A group can also switch a relation to its reference shape for one endpoint: `#[Context(context: [GROUPS =>
   ['reference']], groups: ['timetable'])]` on `Departure::$line` and `$stop` applies only when the controller
   passes group `timetable`. Nelmio reads the same group-scoped context, so `new Model(type: Departure::class,

@@ -68,6 +68,11 @@ see `features/contract/nested-references.feature`) never happen in tests.
   - `Given there are tracks:` (`line | kind | stops`, kind `main`/`side`/`non-passenger`); `When I list tracks
     through stop "a"`, `Then I should see tracks:` (`line | kind | destination`, in order). Tracks of the other
     steps are `side`; departures and timetable entries take an optional `kind` column for their track.
+  - `Given trips of line 6 on "2026-11-16" call at:` (header: the stop ids of the line's first track, in order; a row
+    per trip, `HH:MM` on that day, which is also its service day); `When I list the stops of line 6 with travel
+    times [on "2026-11-16"]`, `Then I should see travel times:` (`stop | travel time`, seconds, empty for `null`, in
+    the track's order: the API doesn't order track stops). `TestData::run()` adds a trip along any track,
+    `firstTrackOf()` gives a line's first track.
   - `Given there are lines:` (`symbol | type | night`, night `yes`/`no`); `When I list lines`, `When I list lines
     "8, 111"` (by id), `When I search for lines with symbol "1"`, `Then I should see lines "10, 111"` (symbols in order,
     `""` for none), `When I look up line "N1"`
@@ -96,6 +101,7 @@ see `features/contract/nested-references.feature`) never happen in tests.
   tables are `HH:MM` in that zone, taken as the nearest such moment around now, so `00:05` at 23:55 is the next
   day.
 - Empty cell = `null` (estimate, delay). Delay is in seconds.
+- `Then no item should have the field "travelTime"` checks a field is left out of every item.
 - Contract scenarios send other requests with `When I send a "POST" request to "<path>" with body:` (a JSON
   PyString), `... with header "<name>": "<value>"` or without either. `Given I authenticate as "<user>" with
   password "<password>"` adds HTTP Basic credentials to every following request of the scenario.
