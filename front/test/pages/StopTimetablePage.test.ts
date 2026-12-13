@@ -41,7 +41,8 @@ const stubs = {
     StopLabel: { props: ["stop"], template: "<span class='stop-label'>{{ stop.name }} {{ stop.variant }}</span>" },
     LineSymbol: { props: ["line"], template: "<span class='symbol'>{{ line.symbol }}</span>" },
     StopTimetable: {
-        props: ["departures", "date", "view", "grouping", "lineFixed", "now", "loading"],
+        name: "StopTimetable",
+        props: ["departures", "date", "view", "grouping", "lineFixed", "now", "loading", "lineTo"],
         emits: ["update:date", "update:view", "update:grouping"],
         template: `<div class="timetable" :data-date="date.toString()" :data-view="view" :data-line-fixed="!!lineFixed">
             <button class="next-day" @click="$emit('update:date', date.add({ days: 1 }))" />
@@ -150,6 +151,21 @@ describe("StopTimetablePage", () => {
 
         expect(router.currentRoute.value.query).toEqual({ line: "l6,l8", date: "2026-11-14" });
         expect(timetableQueries()[1]).toMatchObject({ date: "2026-11-14", line: "l6,l8" });
+    });
+
+    it("leads from each line's table of a stop to the line at the stop, on the same day", async () => {
+        const { wrapper, router } = await mountPage("/trojmiasto/timetable/stops/s1?line=l6,l8&date=2026-11-13");
+        const lineTo = wrapper.findComponent({ name: "StopTimetable" }).props("lineTo");
+
+        expect(router.resolve(lineTo(six)).fullPath).toBe("/trojmiasto/timetable/lines/l6/stops/s1?date=2026-11-13");
+        // a shift, ctrl or cmd click toggles the line among the ones shown
+        expect(router.resolve(lineTo(six, true)).fullPath).toBe(
+            "/trojmiasto/timetable/lines/l8/stops/s1?date=2026-11-13",
+        );
+
+        // a line at a stop is the line's own table already
+        const atLine = await mountPage("/trojmiasto/timetable/lines/l6/stops/s1");
+        expect(atLine.wrapper.findComponent({ name: "StopTimetable" }).props("lineTo")).toBeUndefined();
     });
 
     it("puts another date picked in the URL and fetches its day", async () => {

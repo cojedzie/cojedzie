@@ -1,7 +1,7 @@
 <template>
     <div class="tables">
         <section v-for="table in tables" :key="table.line.id" class="line">
-            <timetable-line-heading :line="table.line">{{ table.headsign }}</timetable-line-heading>
+            <timetable-line-heading :line="table.line" :line-to="lineTo">{{ table.headsign }}</timetable-line-heading>
             <div v-for="row in table.rows" :key="row.hour" class="row">
                 <span class="hour">{{ pad(row.hour) }}</span>
                 <span class="minutes">
@@ -23,6 +23,8 @@
 </template>
 
 <script lang="ts" setup>
+import type { RouteLocationRaw } from "vue-router";
+import type { Line } from "@/model";
 import type { LineTimetable } from "@/timetable";
 import TimetableLegend from "@/components/timetable/TimetableLegend.vue";
 import TimetableLineHeading from "@/components/timetable/TimetableLineHeading.vue";
@@ -34,6 +36,8 @@ defineProps<{
     tables: LineTimetable[];
     /** The key of the run to scroll to, marked with `data-nearest` */
     nearest?: string;
+    /** Makes each line's heading a link to where this leads (its timetable at the stop) */
+    lineTo?: (line: Line, toggle?: boolean) => RouteLocationRaw;
 }>();
 
 // hours and minutes as a printed timetable writes them: "05", "07"

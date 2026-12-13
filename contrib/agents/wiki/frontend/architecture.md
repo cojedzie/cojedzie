@@ -89,7 +89,8 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   in an auto-fill grid on wide screens; hour rows show the planned minute only, no estimates), `TimetableHoursCombined`
   (`buildCombinedTimetable`: one table of hour rows, each minute a button with `LineSymbol simple` under it and the
   headsign in the click tooltip), with shared parts `TimetableLineHeading` (`LineSymbol` and the main headsign in its
-  default slot, underlined in the line's colour, `var(--color-line-<type>)`), `TimetableLegend` (footnote letter →
+  default slot, underlined in the line's colour, `var(--color-line-<type>)`; given `line-to`, which `StopTimetable` passes
+  down on a stop's lines but not on a line at a stop, the symbol is a link to that line at the stop), `TimetableLegend` (footnote letter →
   headsign) and `TimetableEntry` (a cell's content: the planned time, its footnote letter, and for a live run the
   planned time struck through, the estimate and the departure board's delay badge, early by any amount or late by over
   30 s). Runs of another service day (after midnight) carry no mark, as it tells a rider nothing and takes room; the
@@ -310,10 +311,10 @@ read with the stop's name rather than with the timetable. Each line there is a l
 stop, the same `lineAtStop` the line picker leads to for one line (so `?date=` is kept), with a focus ring; the lines
 shown are current, their symbols filled (`LineSymbol filled`: the number on the line type's colour): `aria-current="page"` on the link to the page itself (a line at a stop,
 `isExactActive` of a custom `router-link`), `aria-current="true"` on the lines a stop's timetable is limited to (#313).
-A shift, ctrl or cmd click on such a line toggles it among the lines shown instead
+A shift, ctrl or cmd click on such a line, or on a per-line table's symbol, toggles it among the lines shown instead
 of showing it alone (`toggleLine`: taken out when shown, added when not, a whole stop taking it as the only one, in the
 stop's order); `line-to` is called with `toggle` for it, and `stopLinesRoute` turns the lines into the route (one: the
-line at the stop, several: the stop with `?line=`, none: the whole stop).
+line at the stop, several: the stop with `?line=`, none: the whole stop), shared by the layout and the stop timetable.
 `StopDestinations` links the lines when given `line-to` (and `current`, the ids of the lines shown), and then lists
 each line on its own instead of compacting them by type. On every stop's timetable the heading names the lines
 shown with `TimetableLinePicker` ("dla 2 11", "dla wszystkich linii" on a whole stop), which, like the links under the

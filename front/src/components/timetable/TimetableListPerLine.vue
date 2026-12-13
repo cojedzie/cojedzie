@@ -1,7 +1,7 @@
 <template>
     <div class="list-per-line">
         <section v-for="list in lists" :key="list.line.id" class="line">
-            <timetable-line-heading :line="list.line">{{ list.headsign }}</timetable-line-heading>
+            <timetable-line-heading :line="list.line" :line-to="lineTo">{{ list.headsign }}</timetable-line-heading>
             <ol class="cells">
                 <li
                     v-for="entry in list.entries"
@@ -19,6 +19,8 @@
 </template>
 
 <script lang="ts" setup>
+import type { RouteLocationRaw } from "vue-router";
+import type { Line } from "@/model";
 import type { LineList } from "@/timetable";
 import TimetableEntry from "@/components/timetable/TimetableEntry.vue";
 import TimetableLegend from "@/components/timetable/TimetableLegend.vue";
@@ -31,6 +33,8 @@ defineProps<{
     lists: LineList[];
     /** The key of the run to scroll to, marked with `data-nearest` */
     nearest?: string;
+    /** Makes each line's heading a link to where this leads (its timetable at the stop) */
+    lineTo?: (line: Line, toggle?: boolean) => RouteLocationRaw;
 }>();
 </script>
 
