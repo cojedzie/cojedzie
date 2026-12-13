@@ -21,7 +21,7 @@
                 :loading="loading"
                 :time-zone="provider.timezone"
                 :range="range"
-                :line-fixed="!!lineId"
+                :line-fixed="lines.length === 1"
                 :now="seenAt"
             />
         </template>
@@ -40,6 +40,7 @@ import {
     fetchTimetableDay,
     timetableDateFromQuery,
     timetableDateQuery,
+    timetableLinesFromQuery,
 } from "@/timetable";
 import { Temporal } from "@/time";
 import { BREADCRUMB_HOLD_MS } from "@/composables/useBreadcrumbs";
@@ -64,6 +65,9 @@ const { provider } = storeToRefs(useSelectionStore());
 const providerId = computed(() => route.params.provider as string);
 const stopId = computed(() => route.params.stop as string);
 const lineId = computed(() => route.params.line as string | undefined);
+/** The lines shown: the line of a line at a stop, the ones a stop's timetable is limited to (`?line=`), or none for
+ * all of them */
+const lines = computed(() => (lineId.value ? [lineId.value] : timetableLinesFromQuery(route.query.line)));
 
 // the provider's details are loaded by the timetable's layout, nothing is asked of the API before they are
 const ready = computed(() => provider.value?.id === providerId.value);
@@ -125,10 +129,11 @@ const failed = ref(false);
 /** When the day shown was fetched, only when it is today: the timetable scrolls to that time */
 const seenAt = shallowRef<Temporal.Instant | undefined>();
 
-// dates and ranges are new objects whenever the route or the provider's details change, only another day refetches
+// dates, ranges and lists of lines are new objects whenever the route or the provider's details change, only another
+// day or other lines refetch
 watch(
-    [stopId, lineId, () => date.value.toString(), tracks, () => range.value !== null],
-    async ([stop, line, day, tracks, hasTimetable], _, onCleanup) => {
+    [stopId, () => lines.value.join(","), () => date.value.toString(), tracks, () => range.value !== null],
+    async ([stop, shownLines, day, tracks, hasTimetable], _, onCleanup) => {
         let current = true;
         onCleanup(() => (current = false));
 
@@ -140,7 +145,11 @@ watch(
 
         try {
             const shown = Temporal.PlainDate.from(day);
-            const entries = await fetchTimetableDay(api, { stop, line, date: shown }, tracks);
+            const entries = await fetchTimetableDay(
+                api,
+                { stop, lines: shownLines ? shownLines.split(",") : [], date: shown },
+                tracks,
+            );
 
             if (current) {
                 departures.value = entries;

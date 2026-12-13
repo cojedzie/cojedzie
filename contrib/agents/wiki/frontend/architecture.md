@@ -388,7 +388,11 @@ it without the page styling inside `StopPickerHistory` (ADR 0036).
 Children: `timetable-stop` (`stops/:stop`) and `timetable-line-stop` (`lines/:line/stops/:stop`), both
 `pages/StopTimetablePage.vue`, of a single stop, never a group. It fetches the stop (`v1_stop_details`, with its
 main destinations, `destinations=main`) and its tracks once per stop, then the day (`fetchTimetableDay` with those tracks) whenever the stop, the
-line or the date changes; stale responses are dropped. The stop's name and its directions with their lines
+lines or the date change; stale responses are dropped. The lines shown are the route's `:line`, or on `timetable-stop` the
+ones its `?line=` names, separated by commas (`?line=2,11`, read by `timetableLinesFromQuery`, written by
+`timetableLinesQuery`), or none for all of them; `fetchTimetableDay` passes them as `lines`, which the API takes as a
+comma-separated `line`. Nothing remembers them: the URL is the view (#216), and picking a date keeps them. With one line
+the grouping switch is hidden (`line-fixed`); several are grouped like all of them. The stop's name and its directions with their lines
 (`components/stop/StopDestinations.vue`, shared with `StopPickerEntry`, which compacts the lines into groups by type
 first and keeps the list to one row; the section shows every line and lets it wrap, `wrap`) are the section's, under
 the `h1`, and so is the line, changed there (above). A whole stop has no header of its own; on a line at a stop the
