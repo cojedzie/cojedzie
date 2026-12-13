@@ -14,7 +14,7 @@
                     <line-symbol v-for="line in lines" :key="line.id" :line="line" />
                 </div>
                 <!-- the provider is the current route's -->
-                <router-link :to="{ name: 'timetable-stop', params: { stop: stop.id } }" class="timetable-link">
+                <router-link :to="{ name: 'timetable-stop', params: { stop: stopParam(stop) } }" class="timetable-link">
                     <ui-icon icon="calendar" />
                     Rozkład jazdy
                 </router-link>
@@ -89,7 +89,7 @@
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, PropType, ref, useTemplateRef, watch } from "vue";
-import { getStopType, HasDestinations, Line, Stop, Track } from "@/model";
+import { getStopType, HasDestinations, Line, Stop, stopParam, Track } from "@/model";
 import { LFeatureGroup } from "@vue-leaflet/vue-leaflet";
 import useDataFromEndpoint from "@/composables/useDataFromEndpoint";
 import { Map, LatLngExpression, point, PointExpression } from "leaflet";

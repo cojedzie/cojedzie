@@ -34,8 +34,18 @@ import { computed, ref, shallowRef, watch } from "vue";
 import { type RouteLocationRaw, useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import api from "@/api";
-import { convertTimetableRange, type Departure, type Line, type StopWithDestinations, type Track } from "@/model";
 import {
+    convertTimetableRange,
+    isStopParam,
+    stopParam,
+    type Departure,
+    type Line,
+    type Stop,
+    type StopWithDestinations,
+    type Track,
+} from "@/model";
+import {
+    canonicalStopParams,
     chooseTrack,
     fetchStopTracks,
     fetchTimetableDay,
@@ -58,7 +68,7 @@ import UiIcon from "@/components/ui/UiIcon.vue";
 defineOptions({ name: "StopTimetablePage" });
 
 /** `stop`: the stop loaded, so the layout can name it; `tracks`: the tracks through it, the lines the layout lists */
-const emit = defineEmits<{ stop: [stop: StopWithDestinations]; tracks: [stop: string, tracks: Track[]] }>();
+const emit = defineEmits<{ stop: [stop: StopWithDestinations]; tracks: [stop: Stop, tracks: Track[]] }>();
 
 const route = useRoute();
 const router = useRouter();
@@ -67,7 +77,8 @@ const settings = useTimetableSettingsStore();
 const { provider } = storeToRefs(useSelectionStore());
 
 const providerId = computed(() => route.params.provider as string);
-const stopId = computed(() => route.params.stop as string);
+/** The stop as the URL names it: by its slug, or by its id until the page replaces it */
+const stopName = computed(() => route.params.stop as string);
 const lineId = computed(() => route.params.line as string | undefined);
 /** The lines shown: the line of a line at a stop, the ones a stop's timetable is limited to (`?line=`), or none for
  * all of them */
@@ -78,7 +89,7 @@ const lines = computed(() => (lineId.value ? [lineId.value] : timetableLinesFrom
 const lineAtStop = (line: Line, toggle = false): RouteLocationRaw =>
     stopLinesRoute(
         providerId.value,
-        stopId.value,
+        stop.value ? stopParam(stop.value) : stopName.value,
         toggle
             ? toggleLine(
                   lines.value,
@@ -112,9 +123,18 @@ const view = computed({
 const stop = shallowRef<StopWithDestinations | null>(null);
 const tracks = shallowRef<Track[] | null>(null);
 
+/** The stop's id, once it is loaded */
+const stopId = computed(() => stop.value?.id);
+
 watch(
-    [stopId, ready],
-    async ([id, ready], _, onCleanup) => {
+    [stopName, ready],
+    async ([name, ready], _, onCleanup) => {
+        // the URL naming the stop loaded by its slug instead of its id is the same page
+        if (stop.value && isStopParam(stop.value, name)) {
+            nameBySlug(stop.value);
+            return;
+        }
+
         let current = true;
         onCleanup(() => (current = false));
 
@@ -125,21 +145,41 @@ watch(
             return;
         }
 
-        const [details, stopTracks] = await Promise.all([
-            // the header lists only the main destinations, like the stop lists
-            api.get("v1_stop_details", { version: "^1.2", params: { stop: id }, query: { destinations: "main" } }),
-            fetchStopTracks(api, id),
-        ]);
+        // the header lists only the main destinations, like the stop lists; 1.3 takes the stop's slug as well as its id
+        const details = await api.get("v1_stop_details", {
+            version: "^1.3",
+            params: { stop: name },
+            query: { destinations: "main" },
+        });
+        const loaded = details.data as StopWithDestinations;
 
-        if (current) {
-            stop.value = details.data as StopWithDestinations;
-            tracks.value = stopTracks;
-            emit("stop", stop.value);
-            emit("tracks", id, stopTracks);
+        if (!current) {
+            return;
         }
+
+        const stopTracks = await fetchStopTracks(api, loaded.id);
+
+        if (!current) {
+            return;
+        }
+
+        stop.value = loaded;
+        tracks.value = stopTracks;
+        emit("stop", loaded);
+        emit("tracks", loaded, stopTracks);
+        nameBySlug(loaded);
     },
     { immediate: true },
 );
+
+/** A stop opened by its id (a link from a node without slugs, an old bookmark) gets its slug URL in place of it */
+function nameBySlug(loaded: Stop) {
+    const params = canonicalStopParams(route.params, loaded);
+
+    if (params) {
+        void router.replace({ name: route.name, params, query: route.query, hash: route.hash });
+    }
+}
 
 /** The day shown; the previous one stays while the next loads, so the page keeps its height and its scroll */
 const departures = shallowRef<Departure[]>([]);

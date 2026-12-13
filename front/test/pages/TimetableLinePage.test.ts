@@ -15,6 +15,7 @@ const six = line("l6", "6");
 const eight = line("l8", "8");
 const nine = line("l9", "9");
 const empty = line("l0", "0");
+const seven = line("l7", "7");
 
 const stop = (id: string, name: string) => ({ id, name });
 const lostowice = stop("a", "Łostowice");
@@ -45,10 +46,21 @@ const tracks: Record<string, object[]> = {
         track("t9", "main", nine, [stop("o1", "Oliwa"), stop("z1", "Zaspa"), stop("p1", "Pętla")]),
         track("t10", "main", nine, [stop("z2", "Zaspa"), stop("o2", "Oliwa")]),
     ],
+    // stops named by slugs in URLs, like l9's
+    l7: [
+        track("t7a", "main", seven, [
+            { ...stop("z3", "Zaspa"), slug: "zaspa-01" },
+            { ...stop("o3", "Oliwa"), slug: "oliwa-01" },
+        ]),
+        track("t7b", "main", seven, [
+            { ...stop("o4", "Oliwa"), slug: "oliwa-02" },
+            { ...stop("z4", "Zaspa"), slug: "zaspa-02" },
+        ]),
+    ],
     l0: [],
 };
 
-const lines: Record<string, object> = { l6: six, l8: eight, l9: nine, l0: empty };
+const lines: Record<string, object> = { l6: six, l7: seven, l8: eight, l9: nine, l0: empty };
 
 // seconds from the first stop of t1, Łostowice, to Brama Wyżynna, Wrzeszcz and Jelitkowo, in the API's (any) order
 const travelTimes: Record<string, object[]> = {
@@ -308,6 +320,18 @@ describe("the line page", () => {
         router.back();
         await flushPromises();
         expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable");
+    });
+
+    it("names the stops by their slugs, also the one across the street", async () => {
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/lines/l7/stops/zaspa-01?track=t7a");
+
+        expect(rail(wrapper).find("a[aria-current=page]").text()).toBe("Zaspa");
+        expect(railLinks(wrapper)).toEqual(["/trojmiasto/timetable/lines/l7/stops/zaspa-01?track=t7a"]);
+
+        await direction(wrapper).findAll("button[aria-pressed]")[1].trigger("click");
+        await flushPromises();
+
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/l7/stops/zaspa-02?track=t7b");
     });
 
     it("keeps the open stop when the other direction doesn't come by", async () => {

@@ -18,7 +18,7 @@
  */
 
 import { clampDate, Temporal } from "@/time";
-import type { TimetableRange } from "@/model";
+import { stopParam, type Stop, type TimetableRange } from "@/model";
 
 /**
  * The day a timetable page shows, from its `?date=` (Y-m-d), kept to the days the timetable has; without one, or with
@@ -80,6 +80,19 @@ export function stopLinesRoute(provider: string, stop: string, lines: string[], 
     return lines.length === 1
         ? { name: "timetable-line-stop", params: { provider, line: lines[0], stop }, query: day }
         : { name: "timetable-stop", params: { provider, stop }, query: { ...timetableLinesQuery(lines), ...day } };
+}
+
+/**
+ * The params of a stop page naming the stop as its URLs do (`stopParam`, its slug), the others kept; none when they
+ * already do. A page opened by the stop's id is replaced by them.
+ */
+export function canonicalStopParams<Params extends { stop?: unknown }>(
+    params: Params,
+    stop: Pick<Stop, "id" | "slug">,
+): Params | null {
+    const canonical = stopParam(stop);
+
+    return params.stop === canonical ? null : { ...params, stop: canonical };
 }
 
 function parseDate(value: unknown): Temporal.PlainDate | undefined {

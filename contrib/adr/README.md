@@ -68,6 +68,7 @@ Don't write one for local implementation details that the code and the wiki alre
 | [0042](0042-accounts-are-keycloak-identities-checked-by-the-hub.md) | Accounts are Keycloak identities, the hub's API only checks their tokens | Accepted |
 | [0043](0043-breadcrumbs-are-declared-by-routes.md) | Breadcrumbs are declared by routes, named from what the pages loaded | Accepted |
 | [0044](0044-values-derived-from-the-timetable-are-cached-until-an-import-ends.md) | Values derived from the timetable are cached until an import ends | Accepted |
+| [0045](0045-stops-are-addressed-by-slugs-unique-within-a-provider.md) | Stops are addressed by slugs unique within a provider | Accepted |
 
 <!-- Add a row for each new ADR: | [0001](0001-short-title.md) | Title | Accepted | -->
 

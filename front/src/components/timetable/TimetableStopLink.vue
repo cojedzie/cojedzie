@@ -8,7 +8,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { type RouteLocationRaw, useRoute } from "vue-router";
-import type { Stop } from "@/model";
+import { isStopParam, stopParam, type Stop } from "@/model";
 import { useHistoryStore } from "@/stores/history";
 import { Temporal } from "@/time";
 import UiIcon from "@/components/ui/UiIcon.vue";
@@ -25,10 +25,12 @@ const history = useHistoryStore();
 const route = useRoute();
 
 /** A stop's timetable without a date, so a newly opened stop starts at today */
-const to = computed<RouteLocationRaw>(() => ({ name: "timetable-stop", params: { stop: props.stop.id } }));
+const to = computed<RouteLocationRaw>(() => ({ name: "timetable-stop", params: { stop: stopParam(props.stop) } }));
 
 /** The open stop (the route's `:stop`, also at a line's stop) is the current page */
-const ariaCurrent = computed<"page" | undefined>(() => (props.stop.id === route.params.stop ? "page" : undefined));
+const ariaCurrent = computed<"page" | undefined>(() =>
+    isStopParam(props.stop, route.params.stop) ? "page" : undefined,
+);
 
 function record() {
     if (!props.remember) {

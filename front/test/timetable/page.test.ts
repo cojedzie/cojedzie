@@ -20,6 +20,7 @@
 import { describe, expect, it } from "vitest";
 import { Temporal } from "@/time";
 import {
+    canonicalStopParams,
     stopLinesRoute,
     timetableDateFromQuery,
     timetableDateQuery,
@@ -114,5 +115,14 @@ describe("stopLinesRoute", () => {
             params: { provider: "p", stop: "s" },
             query: {},
         });
+    });
+});
+
+describe("canonicalStopParams", () => {
+    const stop = { id: "1001", slug: "brama-wyzynna-01" };
+
+    it("leaves a stop named by its slug, or one without a slug named by its id", () => {
+        expect(canonicalStopParams({ provider: "p", stop: "brama-wyzynna-01" }, stop)).toBeNull();
+        expect(canonicalStopParams({ provider: "p", stop: "1001" }, { id: "1001", slug: null })).toBeNull();
     });
 });

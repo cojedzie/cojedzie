@@ -11,7 +11,7 @@
                 v-if="index < stops.length - 1"
                 :to="stopRoute(stop)"
                 class="link stretched-link"
-                :aria-current="stop.id === current ? 'page' : undefined"
+                :aria-current="isStopParam(stop, current) ? 'page' : undefined"
             >
                 <stop-label :stop="stop" />
             </router-link>
@@ -29,7 +29,7 @@
 <script lang="ts" setup>
 import { computed } from "vue";
 import type { RouteLocationRaw } from "vue-router";
-import type { Stop, Track } from "@/model";
+import { isStopParam, stopParam, type Stop, type Track } from "@/model";
 import { relativeTravelTimes } from "@/timetable";
 import StopLabel from "@/components/stop/StopLabel.vue";
 
@@ -39,7 +39,7 @@ defineOptions({ name: "TrackStopRail" });
 const props = defineProps<{
     /** With its stops */
     track: Track;
-    /** The open stop's id, marked as the current page */
+    /** The open stop as the URL names it (its slug or id), marked as the current page */
     current?: string;
     /** Seconds from the track's first stop to each of its stops, in order (`fetchTravelTimes`); none shown without */
     travelTimes?: (number | null)[];
@@ -49,7 +49,7 @@ const stops = computed(() => props.track.stops ?? []);
 
 /** Each stop's travel time from the open stop, or from the first one when none is open */
 const times = computed(() => {
-    const open = stops.value.findIndex(stop => stop.id === props.current);
+    const open = stops.value.findIndex(stop => isStopParam(stop, props.current));
 
     return relativeTravelTimes(props.travelTimes ?? [], Math.max(open, 0));
 });
@@ -58,7 +58,7 @@ const times = computed(() => {
 function stopRoute(stop: Stop): RouteLocationRaw {
     return {
         name: "timetable-line-stop",
-        params: { line: props.track.line.id, stop: stop.id },
+        params: { line: props.track.line.id, stop: stopParam(stop) },
         query: { track: props.track.id },
     };
 }
