@@ -629,7 +629,7 @@ describe("TimetablePage's header", () => {
         ).toEqual(["Jelitkowo", "Migowo"]);
     });
 
-    it("links each of the stop's lines to its timetable at the stop, like the line picker, keeping the day", async () => {
+    it("links each of the stop's lines to its timetable at the stop, keeping the day, the lines shown current", async () => {
         load();
         const { wrapper, router } = await mountSection("/trojmiasto/timetable/stops/s1?date=2026-11-13", [], routes);
         const links = () =>
@@ -651,10 +651,34 @@ describe("TimetablePage's header", () => {
         expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/l8/stops/s1?date=2026-11-13");
         expect(links().map(({ current }) => current)).toEqual(["page", undefined, undefined]);
 
-        // the same places as the line picker's rows
-        await wrapper.find("h1 button[aria-haspopup=dialog]").trigger("click");
-        const pickerLinks = wrapper.findAll(".popup li a").map(row => row.attributes("href"));
-        expect([...links().map(({ href }) => href)].sort()).toEqual([...pickerLinks].sort());
+        // the lines a stop is limited to are current, though none of them is the page
+        await router.push("/trojmiasto/timetable/stops/s1?line=l8,l2");
+        await flushPromises();
+        expect(links().map(({ current }) => current)).toEqual(["true", undefined, "true"]);
+    });
+
+    it("toggles a line among the lines shown on a shift, ctrl or cmd click under the stop's name", async () => {
+        load();
+        const { wrapper, router } = await mountSection(
+            "/trojmiasto/timetable/lines/l8/stops/s1?date=2026-11-13",
+            [],
+            routes,
+        );
+        const link = (symbol: string) =>
+            wrapper.findAll("header .stop-destinations a").find(a => a.attributes("aria-label") === `Linia ${symbol}`)!;
+
+        await link("2").trigger("click", { shiftKey: true });
+        await flushPromises();
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/stops/s1?line=l2,l8&date=2026-11-13");
+
+        await link("8").trigger("click", { ctrlKey: true });
+        await flushPromises();
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/l2/stops/s1?date=2026-11-13");
+
+        // a plain click shows the line alone
+        await link("6").trigger("click");
+        await flushPromises();
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/l6/stops/s1?date=2026-11-13");
     });
 
     it("says what the page is until its line or stop loads", async () => {
@@ -683,16 +707,21 @@ describe("TimetablePage's header", () => {
     describe("line picker", () => {
         const picker = (wrapper: Wrapper) => wrapper.find("h1 button[aria-haspopup=dialog]");
         const rows = (wrapper: Wrapper) =>
-            wrapper.findAll(".popup a").map(row => ({
+            wrapper.findAll(".popup li label").map(row => ({
                 text: row.text().replace(/\s+/g, " "),
-                href: row.attributes("href"),
-                current: row.attributes("aria-current"),
+                ticked: (row.find("input[type=checkbox]").element as HTMLInputElement).checked,
             }));
+        const tick = (wrapper: Wrapper, index: number, ticked = true) =>
+            wrapper.findAll(".popup input[type=checkbox]")[index].setValue(ticked);
+        const apply = async (wrapper: Wrapper) => {
+            await wrapper.find(".popup form").trigger("submit");
+            await flushPromises();
+        };
 
-        it("switches a line at a stop to another of the stop's lines, each by its main direction, or to all of them, keeping the day", async () => {
+        it("lists the stop's lines by their main direction, the line shown ticked, and all of them", async () => {
             load();
-            const { wrapper, router } = await mountSection(
-                "/trojmiasto/timetable/lines/l8/stops/s1?track=t1&date=2026-11-13",
+            const { wrapper } = await mountSection(
+                "/trojmiasto/timetable/lines/l8/stops/s1?date=2026-11-13",
                 [],
                 routes,
             );
@@ -703,42 +732,139 @@ describe("TimetablePage's header", () => {
             await picker(wrapper).trigger("click");
 
             expect(picker(wrapper).attributes("aria-expanded")).toBe("true");
-            expect(wrapper.find(".popup").text()).toContain("Linie na tym przystanku");
+            expect(wrapper.find(".popup legend").text()).toBe("Linie na tym przystanku");
             expect(rows(wrapper)).toEqual([
-                {
-                    text: "2 Migowo",
-                    href: "/trojmiasto/timetable/lines/l2/stops/s1?date=2026-11-13",
-                    current: undefined,
-                },
-                {
-                    text: "6 Jelitkowo",
-                    href: "/trojmiasto/timetable/lines/l6/stops/s1?date=2026-11-13",
-                    current: undefined,
-                },
-                {
-                    text: "8 Jelitkowo",
-                    href: "/trojmiasto/timetable/lines/l8/stops/s1?date=2026-11-13",
-                    current: "page",
-                },
-                {
-                    text: "Wszystkie linie razem",
-                    href: "/trojmiasto/timetable/stops/s1?date=2026-11-13",
-                    current: undefined,
-                },
+                { text: "Linia 2 Migowo", ticked: false },
+                { text: "Linia 6 Jelitkowo", ticked: false },
+                { text: "Linia 8 Jelitkowo", ticked: true },
             ]);
+            const all = wrapper.findAll(".popup a").find(link => link.text() === "Wszystkie linie razem")!;
+            expect(all.attributes("href")).toBe("/trojmiasto/timetable/stops/s1?date=2026-11-13");
+        });
 
-            await wrapper.findAll(".popup a")[0].trigger("click");
+        it("switches to one other line at the stop, keeping the day", async () => {
+            load();
+            const { wrapper, router } = await mountSection(
+                "/trojmiasto/timetable/lines/l8/stops/s1?track=t1&date=2026-11-13",
+                [],
+                routes,
+            );
+
+            await picker(wrapper).trigger("click");
+            await tick(wrapper, 2, false);
+            await tick(wrapper, 0);
+            await apply(wrapper);
+
+            expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/l2/stops/s1?date=2026-11-13");
+            expect(wrapper.find(".popup").exists()).toBe(false);
+        });
+
+        it("limits the stop to several lines in the URL, which shows them again ticked and current", async () => {
+            load();
+            const { wrapper, router } = await mountSection(
+                "/trojmiasto/timetable/lines/l8/stops/s1?date=2026-11-13",
+                [],
+                routes,
+            );
+
+            await picker(wrapper).trigger("click");
+            await tick(wrapper, 0);
+            await apply(wrapper);
+
+            const limited = "/trojmiasto/timetable/stops/s1?line=l2,l8&date=2026-11-13";
+            expect(router.currentRoute.value.fullPath).toBe(limited);
+
+            // a link opened afresh shows the same lines
+            const opened = await mountSection(limited, [], routes);
+            expect(opened.wrapper.find("h1").text()).toMatch(/^Rozkład na Brama Wyżynna\s*01 dla\s+2\s+8/);
+            expect(picker(opened.wrapper).attributes("aria-label")).toBe("Linie 2, 8, zmień linie");
+            await picker(opened.wrapper).trigger("click");
+            expect(rows(opened.wrapper).map(({ ticked }) => ticked)).toEqual([true, false, true]);
+        });
+
+        it("shows the whole stop when no line is ticked, keeping the day", async () => {
+            load();
+            const { wrapper, router } = await mountSection(
+                "/trojmiasto/timetable/stops/s1?line=l2,l8&date=2026-11-13",
+                [],
+                routes,
+            );
+
+            await picker(wrapper).trigger("click");
+            await tick(wrapper, 0, false);
+            await tick(wrapper, 2, false);
+            await apply(wrapper);
+
+            expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/stops/s1?date=2026-11-13");
+            expect(picker(wrapper).attributes("aria-label")).toBe("Wszystkie linie, wybierz linie");
+        });
+
+        it("limits a whole stop to the lines ticked", async () => {
+            load();
+            const { wrapper, router } = await mountSection("/trojmiasto/timetable/stops/s1", [], routes);
+
+            expect(wrapper.find("h1").text()).toMatch(/dla\s+wszystkich linii$/);
+            await picker(wrapper).trigger("click");
+            expect(rows(wrapper).map(({ ticked }) => ticked)).toEqual([false, false, false]);
+            await tick(wrapper, 0);
+            await tick(wrapper, 1);
+            await apply(wrapper);
+
+            expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/stops/s1?line=l2,l6");
+        });
+
+        it("applies the lines ticked when the rider leaves the popup, as the button does", async () => {
+            load();
+            const { wrapper, router } = await mountSection(
+                "/trojmiasto/timetable/stops/s1?date=2026-11-13",
+                [],
+                routes,
+            );
+
+            await picker(wrapper).trigger("click");
+            await tick(wrapper, 0);
+            wrapper.findComponent(UiDialog).vm.$emit("leave", new MouseEvent("click"));
             await flushPromises();
 
             expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/l2/stops/s1?date=2026-11-13");
             expect(wrapper.find(".popup").exists()).toBe(false);
         });
 
-        it("is only on a line at a stop: a whole stop and a line's page have no stop's lines to pick", async () => {
+        it("applies the lines ticked when the focus leaves the popup", async () => {
             load();
-            const atStop = await mountSection("/trojmiasto/timetable/stops/s1", [], routes);
-            expect(picker(atStop.wrapper).exists()).toBe(false);
+            const { wrapper, router } = await mountSection("/trojmiasto/timetable/stops/s1", [], routes);
 
+            await picker(wrapper).trigger("click");
+            await tick(wrapper, 0);
+            await tick(wrapper, 2);
+            await wrapper.find(".popup form").trigger("focusout", { relatedTarget: document.body });
+            await flushPromises();
+
+            expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/stops/s1?line=l2,l8");
+        });
+
+        it("goes nowhere when the rider leaves the popup with the lines shown, or cancels it with Escape", async () => {
+            load();
+            const { wrapper, router } = await mountSection("/trojmiasto/timetable/stops/s1?line=l2,l8", [], routes);
+            const push = vi.spyOn(router, "push");
+
+            await picker(wrapper).trigger("click");
+            wrapper.findComponent(UiDialog).vm.$emit("leave", new MouseEvent("click"));
+            await flushPromises();
+            expect(wrapper.find(".popup").exists()).toBe(false);
+
+            await picker(wrapper).trigger("click");
+            await tick(wrapper, 1);
+            await wrapper.find(".popup").trigger("keydown", { key: "Escape" });
+            await flushPromises();
+
+            expect(wrapper.find(".popup").exists()).toBe(false);
+            expect(push).not.toHaveBeenCalled();
+            expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/stops/s1?line=l2,l8");
+        });
+
+        it("isn't on a line's page, which has no stop's lines to pick", async () => {
+            load();
             const onLine = await mountSection("/trojmiasto/timetable/lines/l8", [], routes);
             expect(picker(onLine.wrapper).exists()).toBe(false);
         });

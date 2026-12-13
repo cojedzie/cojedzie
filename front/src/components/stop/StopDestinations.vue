@@ -3,14 +3,17 @@
         <li v-for="destination in compacted" :key="destination.name" class="destination">
             <ul class="lines">
                 <li v-for="line in destination.lines" :key="line.id">
-                    <router-link
-                        v-if="lineTo"
-                        :to="lineTo(line)"
-                        class="line"
-                        :aria-label="`Linia ${line.symbol}`"
-                        :aria-current="line.id === current ? 'page' : undefined"
-                    >
-                        <line-symbol :line="line" simple />
+                    <!-- the page of the line shown is the current page, a line among several shown only current -->
+                    <router-link v-if="lineTo" v-slot="{ href, navigate, isExactActive }" :to="lineTo(line)" custom>
+                        <a
+                            :href="href"
+                            class="line"
+                            :aria-label="`Linia ${line.symbol}`"
+                            :aria-current="isExactActive ? 'page' : current?.includes(line.id) ? 'true' : undefined"
+                            @click="follow($event, navigate, line)"
+                        >
+                            <line-symbol :line="line" simple :filled="current?.includes(line.id)" />
+                        </a>
                     </router-link>
                     <line-symbol v-else :line="line" simple />
                 </li>
@@ -22,7 +25,7 @@
 
 <script lang="ts" setup>
 import { computed } from "vue";
-import type { RouteLocationRaw } from "vue-router";
+import { type RouteLocationRaw, useRouter } from "vue-router";
 import type { Destination, Line } from "@/model";
 import LineSymbol from "@/components/line/LineSymbol.vue";
 
@@ -33,11 +36,24 @@ const props = defineProps<{
     destinations: Destination[];
     /** Wraps onto more rows instead of cutting the list at the end of one */
     wrap?: boolean;
-    /** Makes each line a link to where this leads (its timetable at the stop); linked lines are never compacted */
-    lineTo?: (line: Line) => RouteLocationRaw;
-    /** The id of the line on show, its link marked current */
-    current?: string;
+    /** Makes each line a link to where this leads (its timetable at the stop); with `toggle`, where a shift, ctrl or cmd
+     * click leads (the line toggled among the lines shown); linked lines are never compacted */
+    lineTo?: (line: Line, toggle?: boolean) => RouteLocationRaw;
+    /** The ids of the lines shown, their links marked current and their symbols filled */
+    current?: string[];
 }>();
+
+const router = useRouter();
+
+// a shift, ctrl or cmd click toggles the line among the lines shown instead of showing it alone
+function follow(event: MouseEvent, navigate: (event: MouseEvent) => unknown, line: Line) {
+    if (props.lineTo && (event.shiftKey || event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        void router.push(props.lineTo(line, true));
+    } else {
+        void navigate(event);
+    }
+}
 
 // a few symbols say where the stop's lines go: stops of one name are one direction, and its lines of one type one
 // symbol ("6, 8", "110…" for more than two); linked lines each keep their own symbol, as a link leads to one line
@@ -113,7 +129,7 @@ function joinedSymbol(lines: Line[]): string {
     }
 }
 
-/* a line's symbol as a link to its timetable, tinted when hovered and when it is the line on show */
+/* a line's symbol as a link to its timetable, tinted when hovered; a line shown has its symbol filled */
 .line {
     @apply focus-ring;
 
@@ -127,12 +143,6 @@ function joinedSymbol(lines: Line[]): string {
         background: var(--color-hover);
         color: inherit;
         text-decoration: none;
-    }
-
-    &[aria-current="page"] {
-        background: var(--color-hover-primary);
-        /* hairline underline, as thick as a large line symbol's border */
-        box-shadow: inset 0 -2px var(--color-primary);
     }
 }
 

@@ -19,7 +19,13 @@
 
 import { describe, expect, it } from "vitest";
 import { Temporal } from "@/time";
-import { timetableDateFromQuery, timetableDateQuery, timetableLinesFromQuery } from "@/timetable";
+import {
+    stopLinesRoute,
+    timetableDateFromQuery,
+    timetableDateQuery,
+    timetableLinesFromQuery,
+    toggleLine,
+} from "@/timetable";
 
 const today = Temporal.PlainDate.from("2026-11-10");
 const range = { from: Temporal.PlainDate.from("2026-11-08"), to: Temporal.PlainDate.from("2026-11-22") };
@@ -67,5 +73,46 @@ describe("timetableLinesFromQuery", () => {
         expect(timetableLinesFromQuery(undefined)).toEqual([]);
         expect(timetableLinesFromQuery([null, ""])).toEqual([]);
         expect(timetableLinesFromQuery(",")).toEqual([]);
+    });
+});
+
+describe("toggleLine", () => {
+    const order = ["2", "6", "8", "11"];
+
+    it("adds a line not shown, in the stop's order", () => {
+        expect(toggleLine(["8"], "2", order)).toEqual(["2", "8"]);
+    });
+
+    it("takes a line shown out", () => {
+        expect(toggleLine(["2", "8"], "8", order)).toEqual(["2"]);
+        expect(toggleLine(["2"], "2", order)).toEqual([]);
+    });
+
+    it("makes a whole stop's line the only one", () => {
+        expect(toggleLine([], "6", order)).toEqual(["6"]);
+    });
+
+    it("keeps a line the stop's order doesn't know last", () => {
+        expect(toggleLine(["8"], "99", order)).toEqual(["8", "99"]);
+    });
+});
+
+describe("stopLinesRoute", () => {
+    it("is the line at the stop for one line, the stop limited to several, the whole stop for none", () => {
+        expect(stopLinesRoute("p", "s", ["2"], "2026-11-13")).toEqual({
+            name: "timetable-line-stop",
+            params: { provider: "p", line: "2", stop: "s" },
+            query: { date: "2026-11-13" },
+        });
+        expect(stopLinesRoute("p", "s", ["2", "8"])).toEqual({
+            name: "timetable-stop",
+            params: { provider: "p", stop: "s" },
+            query: { line: "2,8" },
+        });
+        expect(stopLinesRoute("p", "s", [])).toEqual({
+            name: "timetable-stop",
+            params: { provider: "p", stop: "s" },
+            query: {},
+        });
     });
 });

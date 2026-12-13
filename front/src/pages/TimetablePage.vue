@@ -8,15 +8,15 @@
                     Rozkład na
                     <stop-label v-if="headingStop" :stop="headingStop" />
                     <template v-else>przystanku</template>
-                    <template v-if="onLineRoute">
+                    <template v-if="onLineRoute || shownLines.length > 0 || stopLines.length > 0">
                         dla
-                        <!-- the line switches to the stop's other lines -->
+                        <!-- the lines shown switch to others of the stop's lines, all of them to a few -->
                         <timetable-line-picker
-                            v-if="headingLine"
-                            :line="headingLine"
+                            v-if="onLineRoute ? pickedLines.length > 0 : stopLines.length > 0"
+                            :chosen="pickedLines"
                             :lines="stopLines"
-                            :line-to="lineAtStop"
                             :all-to="wholeStop"
+                            @choose="choose"
                         />
                         <template v-else>linii</template>
                     </template>
@@ -32,7 +32,7 @@
                 v-if="route.params.stop && headingStop?.destinations?.length"
                 :destinations="headingStop.destinations"
                 :line-to="lineAtStop"
-                :current="route.params.line as string"
+                :current="shownLines"
                 wrap
                 class="destinations"
             />
@@ -72,9 +72,9 @@
 
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from "vue";
-import { type RouteLocationRaw, useRoute } from "vue-router";
+import { type RouteLocationRaw, useRoute, useRouter } from "vue-router";
 import type { Line, StopWithDestinations, Track } from "@/model";
-import { linesOfStop } from "@/timetable";
+import { linesOfStop, stopLinesRoute, timetableLinesFromQuery, toggleLine } from "@/timetable";
 import { BREADCRUMB_HOLD_MS, useBreadcrumbs } from "@/composables/useBreadcrumbs";
 import { useHeightWhileBusy } from "@/composables/useHeightWhileBusy";
 import { useHeld } from "@/composables/useHeld";
@@ -89,6 +89,7 @@ import TimetableStartPage from "@/pages/TimetableStartPage.vue";
 defineOptions({ name: "TimetablePage" });
 
 const route = useRoute();
+const router = useRouter();
 const selection = useSelectionStore();
 
 // the timetable's days and hours are the provider's, its details are needed before anything is shown
@@ -127,18 +128,47 @@ const headingStop = useHeld(
 const stopLines = computed(() =>
     stopTracks.value?.stop === route.params.stop ? linesOfStop(stopTracks.value.tracks) : [],
 );
-const sameDay = computed(() => (route.query.date ? { date: route.query.date } : {}));
+const sameDay = computed(() => (typeof route.query.date === "string" ? route.query.date : undefined));
 
-const lineAtStop = (line: Line): RouteLocationRaw => ({
-    name: "timetable-line-stop",
-    params: { provider: route.params.provider, line: line.id, stop: route.params.stop },
-    query: sameDay.value,
+// one line chosen is the line at the stop, several limit the stop's timetable to them, none show all of them; always on
+// the same day
+const linesAtStop = (lines: string[]): RouteLocationRaw =>
+    stopLinesRoute(route.params.provider as string, route.params.stop as string, lines, sameDay.value);
+
+// a line under the stop's name leads to it alone, or toggled among the lines shown (a shift, ctrl or cmd click)
+const lineAtStop = (line: Line, toggle = false): RouteLocationRaw =>
+    linesAtStop(
+        toggle
+            ? toggleLine(
+                  shownLines.value,
+                  line.id,
+                  stopLines.value.map(({ line }) => line.id),
+              )
+            : [line.id],
+    );
+const wholeStop = computed(() => linesAtStop([]));
+
+/** The ids of the lines the open stop's timetable shows: a line at a stop's line, or the ones its `?line=` limits it
+ * to; none for all of them */
+const shownLines = computed((): string[] => {
+    if (!route.params.stop) {
+        return [];
+    }
+
+    return onLineRoute.value ? [route.params.line as string] : timetableLinesFromQuery(route.query.line);
 });
-const wholeStop = computed((): RouteLocationRaw => ({
-    name: "timetable-stop",
-    params: { provider: route.params.provider, stop: route.params.stop },
-    query: sameDay.value,
-}));
+
+// the line picker shows the lines shown: a line at a stop's line as soon as it is loaded, the lines a stop is limited
+// to once its lines are, none for a whole stop; a line the stop doesn't have is left out
+const pickedLines = computed((): Line[] => {
+    if (onLineRoute.value) {
+        return headingLine.value ? [headingLine.value] : [];
+    }
+
+    return stopLines.value.map(({ line }) => line).filter(line => shownLines.value.includes(line.id));
+});
+
+const choose = (lines: Line[]) => void router.push(linesAtStop(lines.map(line => line.id)));
 </script>
 
 <style scoped>
