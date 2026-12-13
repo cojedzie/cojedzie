@@ -24,7 +24,7 @@ import {
     stopLinesRoute,
     timetableDateFromQuery,
     timetableDateQuery,
-    timetableLinesFromQuery,
+    timetableLinesFromParams,
     toggleLine,
 } from "@/timetable";
 
@@ -63,17 +63,19 @@ describe("timetableDateQuery", () => {
     });
 });
 
-describe("timetableLinesFromQuery", () => {
-    it("is every line the query lists, separated by commas, each once", () => {
-        expect(timetableLinesFromQuery("2,11,2")).toEqual(["2", "11"]);
-        expect(timetableLinesFromQuery("2")).toEqual(["2"]);
-        expect(timetableLinesFromQuery("2,,11,")).toEqual(["2", "11"]);
+describe("timetableLinesFromParams", () => {
+    it("is the line of a line at a stop", () => {
+        expect(timetableLinesFromParams({ stop: "s", line: "2" })).toEqual(["2"]);
     });
 
-    it("is none, for all of the stop's lines, without a line", () => {
-        expect(timetableLinesFromQuery(undefined)).toEqual([]);
-        expect(timetableLinesFromQuery([null, ""])).toEqual([]);
-        expect(timetableLinesFromQuery(",")).toEqual([]);
+    it("is every line `:lines` lists, separated by commas, each once", () => {
+        expect(timetableLinesFromParams({ lines: "2,11,2" })).toEqual(["2", "11"]);
+        expect(timetableLinesFromParams({ lines: "2,,11," })).toEqual(["2", "11"]);
+    });
+
+    it("is none, for all of the stop's lines, on a whole stop", () => {
+        expect(timetableLinesFromParams({ stop: "s" })).toEqual([]);
+        expect(timetableLinesFromParams({ lines: "," })).toEqual([]);
     });
 });
 
@@ -101,14 +103,14 @@ describe("toggleLine", () => {
 describe("stopLinesRoute", () => {
     it("is the line at the stop for one line, the stop limited to several, the whole stop for none", () => {
         expect(stopLinesRoute("p", "s", ["2"], "2026-11-13")).toEqual({
-            name: "timetable-line-stop",
-            params: { provider: "p", line: "2", stop: "s" },
+            name: "timetable-stop-line",
+            params: { provider: "p", stop: "s", line: "2" },
             query: { date: "2026-11-13" },
         });
         expect(stopLinesRoute("p", "s", ["2", "8"])).toEqual({
-            name: "timetable-stop",
-            params: { provider: "p", stop: "s" },
-            query: { line: "2,8" },
+            name: "timetable-stop-lines",
+            params: { provider: "p", stop: "s", lines: "2,8" },
+            query: {},
         });
         expect(stopLinesRoute("p", "s", [])).toEqual({
             name: "timetable-stop",

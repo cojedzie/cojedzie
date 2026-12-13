@@ -63,17 +63,17 @@ const trails = {
     section: [{ ...rozklad, current: true }],
     stop: [rozklad, stopCrumb(stopNamed("Brama Wyżynna"), "timetable-stop")],
     line: [rozklad, lineCrumb(tram("8"), true)],
-    lineAtStop: [rozklad, lineCrumb(tram("8")), stopCrumb(stopNamed("Brama Wyżynna"), "timetable-line-stop")],
+    lineAtStop: [rozklad, lineCrumb(tram("8")), stopCrumb(stopNamed("Brama Wyżynna"), "timetable-stop-line")],
     // while the pages load: what each crumb is
     loading: [
         rozklad,
         { ...lineCrumb(tram("8")), label: "Linia", content: undefined, pending: true },
-        { ...stopCrumb(stopNamed(""), "timetable-line-stop"), label: "Przystanek", content: undefined, pending: true },
+        { ...stopCrumb(stopNamed(""), "timetable-stop-line"), label: "Przystanek", content: undefined, pending: true },
     ],
     longStop: [
         rozklad,
         lineCrumb(tram("N13")),
-        stopCrumb(stopNamed("Gdańsk Wrzeszcz PKM (Dworzec Kolejowy)"), "timetable-line-stop"),
+        stopCrumb(stopNamed("Gdańsk Wrzeszcz PKM (Dworzec Kolejowy)"), "timetable-stop-line"),
     ],
 };
 

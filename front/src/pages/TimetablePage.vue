@@ -74,7 +74,7 @@
 import { computed, shallowRef, useTemplateRef } from "vue";
 import { type RouteLocationRaw, useRoute, useRouter } from "vue-router";
 import { isStopParam, type Line, type Stop, type StopWithDestinations, type Track } from "@/model";
-import { linesOfStop, stopLinesRoute, timetableLinesFromQuery, toggleLine } from "@/timetable";
+import { linesOfStop, stopLinesRoute, timetableLinesFromParams, toggleLine } from "@/timetable";
 import { BREADCRUMB_HOLD_MS, useBreadcrumbs } from "@/composables/useBreadcrumbs";
 import { useHeightWhileBusy } from "@/composables/useHeightWhileBusy";
 import { useHeld } from "@/composables/useHeld";
@@ -150,15 +150,9 @@ const lineAtStop = (line: Line, toggle = false): RouteLocationRaw =>
     );
 const wholeStop = computed(() => linesAtStop([]));
 
-/** The ids of the lines the open stop's timetable shows: a line at a stop's line, or the ones its `?line=` limits it
+/** The ids of the lines the open stop's timetable shows: a line at a stop's line, or the ones its `:lines` limit it
  * to; none for all of them */
-const shownLines = computed((): string[] => {
-    if (!route.params.stop) {
-        return [];
-    }
-
-    return onLineRoute.value ? [route.params.line as string] : timetableLinesFromQuery(route.query.line);
-});
+const shownLines = computed((): string[] => (route.params.stop ? timetableLinesFromParams(route.params) : []));
 
 // the line picker shows the lines shown: a line at a stop's line as soon as it is loaded, the lines a stop is limited
 // to once its lines are, none for a whole stop; a line the stop doesn't have is left out
