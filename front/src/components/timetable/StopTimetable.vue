@@ -29,6 +29,7 @@
                 v-else-if="shown.kind === 'list-per-line'"
                 :lists="shown.lists"
                 :nearest="nearest"
+                :line-to="lineTo"
             />
             <timetable-list-combined
                 v-else-if="shown.kind === 'list-combined'"
@@ -39,6 +40,7 @@
                 v-else-if="shown.kind === 'hours-per-line'"
                 :tables="shown.tables"
                 :nearest="nearest"
+                :line-to="lineTo"
             />
             <timetable-hours-combined v-else :rows="shown.rows" :nearest="nearest" />
         </div>
@@ -48,7 +50,8 @@
 <script lang="ts" setup>
 import { computed, nextTick, useTemplateRef, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
-import type { Departure, TimetableRange } from "@/model";
+import type { RouteLocationRaw } from "vue-router";
+import type { Departure, Line, TimetableRange } from "@/model";
 import {
     buildCombinedTimetable,
     buildLineLists,
@@ -86,6 +89,8 @@ const props = defineProps<{
     loading?: boolean;
     /** The moment the day is seen at, only when it is today: the views mark the first run not gone yet, scrolled to */
     now?: Temporal.Instant;
+    /** Makes the heading of each line's table a link to where this leads (its timetable at the stop) */
+    lineTo?: (line: Line, toggle?: boolean) => RouteLocationRaw;
 }>();
 
 /** The day shown */

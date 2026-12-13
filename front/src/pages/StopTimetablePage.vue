@@ -23,6 +23,7 @@
                 :range="range"
                 :line-fixed="lines.length === 1"
                 :now="seenAt"
+                :line-to="lineId ? undefined : lineAtStop"
             />
         </template>
     </article>
@@ -33,14 +34,17 @@ import { computed, ref, shallowRef, watch } from "vue";
 import { type RouteLocationRaw, useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import api from "@/api";
-import { convertTimetableRange, type Departure, type StopWithDestinations, type Track } from "@/model";
+import { convertTimetableRange, type Departure, type Line, type StopWithDestinations, type Track } from "@/model";
 import {
     chooseTrack,
     fetchStopTracks,
     fetchTimetableDay,
+    linesOfStop,
+    stopLinesRoute,
     timetableDateFromQuery,
     timetableDateQuery,
     timetableLinesFromQuery,
+    toggleLine,
 } from "@/timetable";
 import { Temporal } from "@/time";
 import { BREADCRUMB_HOLD_MS } from "@/composables/useBreadcrumbs";
@@ -68,6 +72,22 @@ const lineId = computed(() => route.params.line as string | undefined);
 /** The lines shown: the line of a line at a stop, the ones a stop's timetable is limited to (`?line=`), or none for
  * all of them */
 const lines = computed(() => (lineId.value ? [lineId.value] : timetableLinesFromQuery(route.query.line)));
+
+// on a stop's lines, each line's table leads to the line at the stop, or toggles it among the lines shown (a shift,
+// ctrl or cmd click), on the same day
+const lineAtStop = (line: Line, toggle = false): RouteLocationRaw =>
+    stopLinesRoute(
+        providerId.value,
+        stopId.value,
+        toggle
+            ? toggleLine(
+                  lines.value,
+                  line.id,
+                  linesOfStop(tracks.value ?? []).map(({ line }) => line.id),
+              )
+            : [line.id],
+        typeof route.query.date === "string" ? route.query.date : undefined,
+    );
 
 // the provider's details are loaded by the timetable's layout, nothing is asked of the API before they are
 const ready = computed(() => provider.value?.id === providerId.value);
