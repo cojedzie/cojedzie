@@ -50,6 +50,16 @@ const tracks: Record<string, object[]> = {
 
 const lines: Record<string, object> = { l6: six, l8: eight, l9: nine, l0: empty };
 
+// seconds from the first stop of t1, Łostowice, to Brama Wyżynna, Wrzeszcz and Jelitkowo, in the API's (any) order
+const travelTimes: Record<string, object[]> = {
+    t1: [
+        { order: 2, stop: brama, travelTime: 120 },
+        { order: 1, stop: lostowice, travelTime: 0 },
+        { order: 3, stop: wrzeszcz, travelTime: 480 },
+        { order: 4, stop: jelitkowo, travelTime: 900 },
+    ],
+};
+
 // the overflow menu's popup, in place
 const UiDialog = defineComponent({ emits: ["leave"], template: "<div class='popup'><slot /></div>" });
 
@@ -96,7 +106,7 @@ async function mountSection(path: string) {
 
 const notFound = () => Promise.reject({ response: { status: 404 } });
 
-function answer(endpoint: string, options: { params?: { line?: string }; query?: { line?: string } }) {
+function answer(endpoint: string, options: { params?: { line?: string; track?: string }; query?: { line?: string } }) {
     switch (endpoint) {
         case "v1_provider_details":
             return Promise.resolve({ data: { id: "trojmiasto", timezone: "Europe/Warsaw" } });
@@ -106,6 +116,8 @@ function answer(endpoint: string, options: { params?: { line?: string }; query?:
         }
         case "v1_track_list":
             return Promise.resolve({ data: tracks[options.query?.line ?? ""] ?? [] });
+        case "v1_track_stops_in_track":
+            return Promise.resolve({ data: travelTimes[options.params?.track ?? ""] ?? [] });
         default:
             return Promise.resolve({ data: [] });
     }
@@ -132,6 +144,15 @@ const railStops = (wrapper: Wrapper) =>
     rail(wrapper)
         .findAll("li")
         .map(item => item.text());
+/** Each stop's travel time as read out, "" for none, and whether it is washed out as before the open stop */
+const railTimes = (wrapper: Wrapper) =>
+    rail(wrapper)
+        .findAll("li")
+        .map(item => {
+            const time = item.find(".time");
+
+            return time.exists() ? `${time.text()}${item.classes("before") ? " (before)" : ""}` : "";
+        });
 const railLinks = (wrapper: Wrapper) =>
     rail(wrapper)
         .findAll("a")
@@ -248,6 +269,27 @@ describe("the line page", () => {
                 .findAll("a")
                 .map(link => link.attributes("aria-current")),
         ).toEqual([undefined, "page"]);
+    });
+
+    it("shows how long the ride takes from the line's first stop while no stop is open", async () => {
+        const { wrapper } = await mountSection("/trojmiasto/timetable/lines/l6?track=t1&date=2026-11-20");
+
+        expect(railTimes(wrapper)).toEqual(["", "dojazd 2 min", "dojazd 8 min", "dojazd 15 min"]);
+        expect(requests("v1_track_stops_in_track").at(-1)?.[1]).toMatchObject({
+            params: { track: "t1" },
+            query: { include: "travel-time", date: "2026-11-20" },
+        });
+    });
+
+    it("shows the times from the open stop, and washes out the earlier stops with their time to it", async () => {
+        const { wrapper } = await mountSection("/trojmiasto/timetable/lines/l6/stops/s1?track=t1");
+
+        expect(railTimes(wrapper)).toEqual([
+            "stąd do otwartego przystanku 2 min (before)",
+            "",
+            "dojazd 6 min",
+            "dojazd 13 min",
+        ]);
     });
 
     it("moves to the stop across the street when the direction is switched with a stop open", async () => {

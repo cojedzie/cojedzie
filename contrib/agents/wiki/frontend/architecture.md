@@ -365,7 +365,15 @@ and the rail. The track shown is `chooseTrack` of `?track=` and the open stop (`
 `?track=`, so trying directions adds no history entries, and an unknown one stays in the URL. With a stop open it
 replaces the stop too, by the new track's `pairedStop` (the stop across the street, found among the line's tracks'
 stops), and keeps it when the new track doesn't come by; `?track=` naming the new track makes `chooseTrack` show it. `TrackStopRail` gets the
-open stop as `current`. Its links carry `?track=` and no `?date=`, so an opened stop starts at today, and the stop
+open stop as `current`, and the track's travel times (#217) as `travel-times`: `fetchTravelTimes` (`src/timetable/travel.ts`)
+asks `v1_track_stops_in_track` with `include=travel-time` and the timetable's day (`?date=` through
+`timetableDateFromQuery`, today without one) whenever the track or the day changes, and gives seconds from the
+track's first stop in the track's order (the API doesn't order track stops, so they are sorted by `order`); a failure
+or an older API leaves the rail without times. `relativeTravelTimes` turns them into what each row shows, a plain
+"N min" (rounded, never a sign): from the open stop to each later stop, from each earlier stop to the open stop, those
+rows' labels and times washed out (`.before`, `--opacity-muted`); without an open stop, from the first stop. The stop
+measured from and a stop without a time show none. A visually hidden "dojazd" or "stąd do otwartego przystanku" tells
+the two apart for screen readers. Stories: `Track/Stop Rail` › Travel Times, Travel Times From Open Stop. Its links carry `?track=` and no `?date=`, so an opened stop starts at today, and the stop
 timetable page's chips keep `track` along harmlessly. From `md` it fits the height the layout's side pane gives it (see
 below) down to the direction switch, and the rail scrolls in a box of its own (`.stops`): a long route never makes the
 page scroll to reach a stop. A route shown anew (a line loaded, another direction) scrolls that box, never the page, to the open stop when it

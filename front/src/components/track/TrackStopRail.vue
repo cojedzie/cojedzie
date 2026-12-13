@@ -1,6 +1,11 @@
 <template>
     <ol class="rail" :style="{ '--line-color': `var(--color-line-${track.line.type})` }">
-        <li v-for="(stop, index) in stops" :key="`${index}-${stop.id}`" class="stop">
+        <li
+            v-for="(stop, index) in stops"
+            :key="`${index}-${stop.id}`"
+            class="stop"
+            :class="{ before: times[index]?.before }"
+        >
             <span class="dot" aria-hidden="true" />
             <router-link
                 v-if="index < stops.length - 1"
@@ -11,6 +16,12 @@
                 <stop-label :stop="stop" />
             </router-link>
             <template v-else> <stop-label :stop="stop" /> <span class="terminus">przystanek końcowy</span> </template>
+            <span v-if="times[index]" class="time">
+                <span class="visually-hidden">{{
+                    times[index].before ? "stąd do otwartego przystanku" : "dojazd"
+                }}</span>
+                {{ times[index].minutes }} min
+            </span>
         </li>
     </ol>
 </template>
@@ -19,6 +30,7 @@
 import { computed } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import type { Stop, Track } from "@/model";
+import { relativeTravelTimes } from "@/timetable";
 import StopLabel from "@/components/stop/StopLabel.vue";
 
 // a track's stops in order on a line in the line's colour, each but the last opening the line's timetable there
@@ -29,9 +41,18 @@ const props = defineProps<{
     track: Track;
     /** The open stop's id, marked as the current page */
     current?: string;
+    /** Seconds from the track's first stop to each of its stops, in order (`fetchTravelTimes`); none shown without */
+    travelTimes?: (number | null)[];
 }>();
 
 const stops = computed(() => props.track.stops ?? []);
+
+/** Each stop's travel time from the open stop, or from the first one when none is open */
+const times = computed(() => {
+    const open = stops.value.findIndex(stop => stop.id === props.current);
+
+    return relativeTravelTimes(props.travelTimes ?? [], Math.max(open, 0));
+});
 
 /** The line's timetable at the stop, keeping the track and starting at today */
 function stopRoute(stop: Stop): RouteLocationRaw {
@@ -122,5 +143,22 @@ function stopRoute(stop: Stop): RouteLocationRaw {
     margin-inline-start: auto;
     color: var(--color-muted);
     font-size: var(--text-xs);
+}
+
+/* how long the ride takes from the open stop, or to it from a stop before it, which is washed out */
+.time {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    .terminus + & {
+        margin-inline-start: 0;
+    }
+}
+
+.before :is(.link, .time) {
+    opacity: var(--opacity-muted);
 }
 </style>

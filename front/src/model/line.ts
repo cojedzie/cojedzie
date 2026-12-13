@@ -55,3 +55,11 @@ export interface Track {
     destination?: Stop;
     stops?: Stop[];
 }
+
+/** A track's stop, at its place on the track */
+export interface TrackStop {
+    order: number;
+    stop: Stop;
+    /** Seconds from the track's first stop on the day asked for, only with `include=travel-time`; `null` if unknown */
+    travelTime?: number | null;
+}
