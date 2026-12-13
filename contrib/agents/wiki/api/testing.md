@@ -56,7 +56,9 @@ see `features/contract/nested-references.feature`) never happen in tests.
   parts (its TRISTAR departures API) are covered by `tests/ZtmGdansk/ZtmGdanskDepartureRepositoryTest` instead.
 - A departure row's `display` becomes the trip's destination stop (`destination-<slug>`); a live headsign can
   differ via the optional `live display` column, and the timetable's destination wins when both exist.
-- Entity ids are `test::<id>`; the API returns `<id>`. Use readable ids (`brama-wyzynna-01`).
+- Entity ids are `test::<id>`; the API returns `<id>`. Use readable ids (`brama-wyzynna-01`). `TestData::stop()` gives
+  a stop the slug of its name and variant (`Slugger::slug()`, no clash handling); a readable id can equal it, so
+  scenarios about slugs use numeric ids.
 
 ## Writing scenarios
 
@@ -102,6 +104,8 @@ see `features/contract/nested-references.feature`) never happen in tests.
   day.
 - Empty cell = `null` (estimate, delay). Delay is in seconds.
 - `Then no item should have the field "travelTime"` checks a field is left out of every item.
+- `When I look up stop "1001"` (by id or slug), `Then I should see stop "1001" with the slug "brama-wyzynna-01"` (in a
+  stop, a list of stops or stop groups).
 - Contract scenarios send other requests with `When I send a "POST" request to "<path>" with body:` (a JSON
   PyString), `... with header "<name>": "<value>"` or without either. `Given I authenticate as "<user>" with
   password "<password>"` adds HTTP Basic credentials to every following request of the scenario.

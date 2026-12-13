@@ -27,6 +27,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(readOnly: true)]
 #[ORM\Table('stop')]
 #[ORM\Index(name: 'group_idx', columns: ['group_name'])]
+#[ORM\UniqueConstraint(name: 'stop_provider_slug_idx', columns: ['provider_id', 'slug'])]
 class StopEntity implements Entity, Fillable
 {
     use FillTrait, ReferableEntityTrait, ProviderReferenceTrait, ImportedTrait;
@@ -43,6 +44,13 @@ class StopEntity implements Entity, Fillable
      */
     #[ORM\Column(type: 'string', length: 255)]
     private string $name;
+
+    /**
+     * What URLs name the stop by, unique within its provider: its name and variant, "piotrkowska-02". Set by the
+     * importers through `DataImport\TableSlugs`; null only until then.
+     */
+    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    private ?string $slug = null;
 
     /**
      * Stop group name
@@ -88,6 +96,16 @@ class StopEntity implements Entity, Fillable
     public function setName(string $name): void
     {
         $this->name = $name;
+    }
+
+    public function getSlug(): ?string
+    {
+        return $this->slug;
+    }
+
+    public function setSlug(?string $slug): void
+    {
+        $this->slug = $slug;
     }
 
     public function getGroup(): ?string
