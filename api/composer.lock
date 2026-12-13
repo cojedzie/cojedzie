@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "40edab57e816090efe3abab8d10c611f",
+    "content-hash": "705b60a4a06f5f1566ee87d1f1bea9ce",
     "packages": [
         {
             "name": "baldinof/roadrunner-bundle",

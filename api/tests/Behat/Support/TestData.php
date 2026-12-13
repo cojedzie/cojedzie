@@ -33,6 +33,7 @@ use App\Entity\TrackStopEntity;
 use App\Entity\TripEntity;
 use App\Entity\TripStopEntity;
 use App\Service\IdUtils;
+use App\Service\Slugger;
 use App\Tests\Behat\Support\Provider\TestProvider;
 use Carbon\Carbon;
 use Doctrine\ORM\EntityManagerInterface;
@@ -74,6 +75,7 @@ final class TestData
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly IdUtils $ids,
+        private readonly Slugger $slugger,
     ) {
     }
 
@@ -83,6 +85,7 @@ final class TestData
         $stop->fill([
             'id'      => $this->ids->generate(TestProvider::IDENTIFIER, $id),
             'name'    => $name,
+            'slug'    => $this->slugger->slug($name, $variant),
             'variant' => $variant,
             'group'   => $name,
         ]);

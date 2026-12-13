@@ -40,6 +40,13 @@ class Stop implements ReferableDto, Fillable, Dto
     private string $name;
 
     /**
+     * What URLs name the stop by, unique within its provider: its name and variant ("piotrkowska-02"); the stop
+     * details look a stop up by it. Null for a stop not imported since slugs exist, and missing from older nodes.
+     */
+    #[OA\Property(example: 'jasien-pkm-01')]
+    private ?string $slug = null;
+
+    /**
      * Optional stop description, should not be longer than 255 chars.
      */
     private ?string $description = null;
@@ -89,6 +96,16 @@ class Stop implements ReferableDto, Fillable, Dto
     public function setName(string $name): void
     {
         $this->name = $name;
+    }
+
+    public function getSlug(): ?string
+    {
+        return $this->slug;
+    }
+
+    public function setSlug(?string $slug): void
+    {
+        $this->slug = $slug;
     }
 
     public function getDescription(): ?string

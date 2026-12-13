@@ -89,6 +89,7 @@ final class EntityConverter implements Converter, RecursiveConverter, CacheableC
             ]),
             $entity instanceof StopEntity => $result->fill([
                 'name'        => $entity->getName(),
+                'slug'        => $entity->getSlug(),
                 'variant'     => $entity->getVariant(),
                 'description' => $entity->getDescription(),
                 'group'       => $entity->getGroup(),

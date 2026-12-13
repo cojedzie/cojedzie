@@ -21,6 +21,7 @@ declare(strict_types=1);
 
 namespace App\Tests\ZtmGdansk\DataImporter;
 
+use App\DataImport\TableSlugs;
 use App\DataImport\TableUpserter;
 use App\Event\DataUpdateEvent;
 use App\Provider\ZtmGdansk\DataImporter\ZtmGdanskStopDataImporter;
@@ -47,8 +48,68 @@ final class ZtmGdanskStopDataImporterTest extends ImporterTestCase
                 'longitude'   => 18.64,
                 'on_demand'   => 0,
                 'group_name'  => 'Brama Wyżynna',
+                'slug'        => 'brama-wyzynna-01',
             ],
         ], $this->stops());
+    }
+
+    public function testSlugIsTheNameAloneWithoutAVariant(): void
+    {
+        $this->import($this->newImport(), [$this->stop(1, 'Łostowice Świętokrzyska', '')]);
+
+        $this->assertSame([['lostowice-swietokrzyska']], $this->connection->fetchAllNumeric('SELECT slug FROM stop'));
+    }
+
+    public function testStopsOfTheSameSlugAreToldApartInIdOrder(): void
+    {
+        // Gdańsk and Gdynia both have a Wyczółkowskiego 01; ids in natural order, 999 before 1000
+        $this->import($this->newImport(), [
+            $this->stop(1000, 'Wyczółkowskiego', '01'),
+            $this->stop(999, 'Wyczółkowskiego', '01'),
+            $this->stop(5, 'Wyczółkowskiego 01', null),
+        ]);
+
+        $this->assertSame([
+            ['trojmiasto::1000', 'wyczolkowskiego-01-3'],
+            ['trojmiasto::5', 'wyczolkowskiego-01'],
+            ['trojmiasto::999', 'wyczolkowskiego-01-2'],
+        ], $this->connection->fetchAllNumeric('SELECT id, slug FROM stop ORDER BY id'));
+    }
+
+    public function testReimportKeepsTheSlugs(): void
+    {
+        $stops = [$this->stop(2, 'Oliwa', '01'), $this->stop(1, 'Oliwa', '01')];
+
+        $this->import($this->newImport(), $stops);
+        $first = $this->connection->fetchAllNumeric('SELECT id, slug FROM stop ORDER BY id');
+        $this->import($this->newImport(), array_reverse($stops));
+
+        $this->assertSame([['trojmiasto::1', 'oliwa-01'], ['trojmiasto::2', 'oliwa-01-2']], $first);
+        $this->assertSame($first, $this->connection->fetchAllNumeric('SELECT id, slug FROM stop ORDER BY id'));
+    }
+
+    public function testSlugsMoveWhenStopsAreRenamed(): void
+    {
+        $this->import($this->newImport(), [$this->stop(1, 'Oliwa', '01'), $this->stop(2, 'Oliwa', '01')]);
+        // the stop that had the plain slug is renamed, the other takes it over
+        $this->import($this->newImport(), [$this->stop(1, 'Oliwa PKM', '01'), $this->stop(2, 'Oliwa', '01')]);
+
+        $this->assertSame(
+            [['trojmiasto::1', 'oliwa-pkm-01'], ['trojmiasto::2', 'oliwa-01']],
+            $this->connection->fetchAllNumeric('SELECT id, slug FROM stop ORDER BY id'),
+        );
+    }
+
+    public function testStopsMissingFromTheFeedKeepTheirSlugs(): void
+    {
+        $this->import($this->newImport(), [$this->stop(1, 'Oliwa', '01')]);
+        // stop 1 stays until stale data is collected, so the new one can't take its slug
+        $this->import($this->newImport(), [$this->stop(2, 'Oliwa', '01')]);
+
+        $this->assertSame(
+            [['trojmiasto::1', 'oliwa-01'], ['trojmiasto::2', 'oliwa-01-2']],
+            $this->connection->fetchAllNumeric('SELECT id, slug FROM stop ORDER BY id'),
+        );
     }
 
     public function testTechnicalStopsAreSkipped(): void
@@ -143,6 +204,7 @@ final class ZtmGdanskStopDataImporterTest extends ImporterTestCase
         new ZtmGdanskStopDataImporter(
             $this->connection,
             new TableUpserter($this->connection),
+            new TableSlugs($this->connection),
             $streamer,
             new IdUtils(),
             $this->config(),
@@ -180,6 +242,7 @@ final class ZtmGdanskStopDataImporterTest extends ImporterTestCase
             'longitude',
             'on_demand',
             'group_name',
+            'slug',
         );
     }
 }

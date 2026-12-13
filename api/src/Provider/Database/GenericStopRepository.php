@@ -24,9 +24,11 @@ use App\Dto\Stop;
 use App\Entity\StopEntity;
 use App\Filter\Handler\Database\EmbedDestinationsDatabaseHandler;
 use App\Filter\Handler\Database\GenericWithDatabaseHandler;
+use App\Filter\Handler\Database\SlugOrIdDatabaseHandler;
 use App\Filter\Requirement\Embed;
 use App\Filter\Requirement\EmbedDestinations;
 use App\Filter\Requirement\Requirement;
+use App\Filter\Requirement\SlugOrIdConstraint;
 use App\Provider\StopRepository;
 use Ds\Seq;
 
@@ -55,8 +57,9 @@ class GenericStopRepository extends DatabaseRepository implements StopRepository
     protected static function getHandlers()
     {
         return array_merge(parent::getHandlers(), [
-            EmbedDestinations::class => EmbedDestinationsDatabaseHandler::class,
-            Embed::class             => fn (Embed $modifier) => $modifier->getRelationship() === 'destinations'
+            EmbedDestinations::class  => EmbedDestinationsDatabaseHandler::class,
+            SlugOrIdConstraint::class => SlugOrIdDatabaseHandler::class,
+            Embed::class              => fn (Embed $modifier) => $modifier->getRelationship() === 'destinations'
                 ? EmbedDestinationsDatabaseHandler::class
                 : GenericWithDatabaseHandler::class,
         ]);
