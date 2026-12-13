@@ -166,7 +166,8 @@ Docblock annotations are no longer read. Served at `/api/` (UI) and `/api/swagge
   [data-import.md](data-import.md).
 - Redis (`COJEDZIE_REDIS_URL`, default `redis://redis:6379`) holds state the workers share and that must survive
   their restarts: the cache pool `cache.import_check_ins` (`config/packages/cache.yaml`, `cache.adapter.redis`, an
-  array adapter in the test env). The dev stack runs a persistent `redis` service (append-only file in the
+  array adapter in the test env) and the tag-aware pool `cache.travel_times` (`cache.adapter.redis_tag_aware`,
+  invalidated when an import ends, see [dto-and-entities.md](dto-and-entities.md#travel-times)). The dev stack runs a persistent `redis` service (append-only file in the
   `redis_data` volume); a deployment needs one reachable at that URL. The connection is lazy and a failure only logs
   cache warnings. phpredis is in every PHP image (`api/docker/install-php.sh`).
 - Mercure hub config pins `protocol_version: '0.x'` (mercure-bundle 0.6 defaults to 1.0). HMAC JWT secrets must be

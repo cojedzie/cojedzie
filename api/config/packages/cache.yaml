@@ -23,9 +23,20 @@ framework:
                 # longer than an import may run (maxRuntime of the check-in), so a lost import's id expires
                 default_lifetime: 86400
 
+            # travel times of tracks by provider, track and service day, see App\Service\TravelTimes; tagged with the
+            # provider and invalidated when an import ends
+            cache.travel_times:
+                adapter: cache.adapter.redis_tag_aware
+                provider: '%env(COJEDZIE_REDIS_URL)%'
+                # three days, a fallback should an import's end be missed (e.g. Redis unreachable at that moment)
+                default_lifetime: 259200
+
 when@test:
     framework:
         cache:
             pools:
                 cache.import_check_ins:
                     adapter: cache.adapter.array
+                cache.travel_times:
+                    adapter: cache.adapter.array
+                    tags: true

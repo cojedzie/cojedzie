@@ -24,20 +24,34 @@ namespace App\Service;
 
 use App\Entity\TrackStopEntity;
 use App\Entity\TripStopEntity;
+use App\Event\ImportFinishedEvent;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Ds\Map;
 use Ds\Seq;
 use Kadet\Functional\Collections as c;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Contracts\Cache\ItemInterface;
+use Symfony\Contracts\Cache\TagAwareCacheInterface;
 
 /**
  * Travel times of tracks: how long, in seconds, the planned trips of a service day take from the track's first stop
- * to each of its stops, the median over the trips, computed from the imported timetable.
+ * to each of its stops, the median over the trips. They are computed from the imported timetable, so they are cached
+ * until an import ends, as the import is the only thing that changes them.
  */
 final readonly class TravelTimes
 {
+    /**
+     * How long clients may keep a response with travel times, in seconds. Short, as "today" moves on at midnight.
+     */
+    public const int MAX_AGE = 3600;
+
     public function __construct(
         private EntityManagerInterface $em,
+        #[Autowire(service: 'cache.travel_times')]
+        private TagAwareCacheInterface $cache,
+        private ProviderResolver $providers,
     ) {
     }
 
@@ -51,7 +65,24 @@ final readonly class TravelTimes
      */
     public function ofTrack(string $provider, string $track, string $date): Map
     {
-        return $this->compute($track, $date);
+        $key = hash('xxh128', implode("\0", [$provider, $track, $date]));
+
+        return $this->cache->get($key, function (ItemInterface $item) use ($provider, $track, $date) {
+            $item->tag(self::tag($provider));
+
+            return $this->compute($track, $date);
+        });
+    }
+
+    /**
+     * An import ends, whether it succeeded or not: it may have written any provider's timetable.
+     */
+    #[AsEventListener]
+    public function onImportFinished(ImportFinishedEvent $event): void
+    {
+        $this->cache->invalidateTags(
+            $this->providers->all() |> c\keys() |> c\map(self::tag(...)) |> c\toArray()
+        );
     }
 
     /**
@@ -173,5 +204,10 @@ final readonly class TravelTimes
             |> c\map(fn (array $stop, int $index) => ['position' => $stop['position'], 'time' => $times[$index]])
             |> c\keyBy(fn (array $stop) => $stop['position'])
             |> c\map(fn (array $stop) => $stop['time']);
+    }
+
+    private static function tag(string $provider): string
+    {
+        return sprintf('provider.%s', $provider);
     }
 }
