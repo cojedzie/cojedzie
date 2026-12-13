@@ -166,6 +166,12 @@ final readonly class StopContext implements Context
         Assert::assertSame(self::split($symbols), $actual, self::describe($this->groups()));
     }
 
+    #[Then('I should see stop :id with the slug :slug')]
+    public function iShouldSeeStopWithTheSlug(string $id, string $slug): void
+    {
+        Assert::assertSame($slug, $this->stop($id)['slug'] ?? null, self::describe($this->groups()));
+    }
+
     #[Then('stop :id should have no destinations')]
     public function stopShouldHaveNoDestinations(string $id): void
     {

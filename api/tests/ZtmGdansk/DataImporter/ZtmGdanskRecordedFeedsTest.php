@@ -21,6 +21,7 @@ declare(strict_types=1);
 
 namespace App\Tests\ZtmGdansk\DataImporter;
 
+use App\DataImport\TableSlugs;
 use App\DataImport\TableUpserter;
 use App\Dto\Line;
 use App\Event\DataUpdateEvent;
@@ -63,6 +64,8 @@ final class ZtmGdanskRecordedFeedsTest extends ImporterTestCase
         $this->assertSame(11, $this->rowCount('operator'));
         $this->assertGreaterThan(2000, $this->rowCount('stop'));
         $this->assertSame(0, $this->rowCount('stop', "name = '' OR latitude IS NULL OR longitude IS NULL"));
+        // unique by the index, also where Gdańsk and Gdynia have a street of the same name
+        $this->assertSame(0, $this->rowCount('stop', 'slug IS NULL'));
         // every route of the day belongs to a known operator
         $this->assertSame(183, $this->rowCount('line'));
         $this->assertSame(
@@ -111,6 +114,7 @@ final class ZtmGdanskRecordedFeedsTest extends ImporterTestCase
             new ZtmGdanskStopDataImporter(
                 $this->connection,
                 $upserter,
+                new TableSlugs($this->connection),
                 $streamer,
                 $ids,
                 $this->config(),

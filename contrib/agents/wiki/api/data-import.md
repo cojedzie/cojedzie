@@ -192,6 +192,9 @@ ZTM Gdańsk importers live in `Provider/ZtmGdansk/DataImporter` (lines, operator
 - Operators, lines, stops and tracks are written with `DataImport\TableUpserter::upsert()`: rows keyed by id, batched
   by 100, existing ids of the provider updated, new ones inserted, every row stamped with `provider_id` and the
   current `import_id`. It opens no transaction; each importer wraps its writes in `Connection::transactional()`.
+- The stop importer then gives the provider's stops their slugs (`DataImport\TableSlugs`, from `name` and `variant`) in
+  the same transaction, see [dto-and-entities.md](dto-and-entities.md#slugs). The migration that added `stop.slug`
+  filled it for the stops already imported the same way, in its `postUp()` (about 3 s for 2,735 ZTM stops on MariaDB).
 - Importers never delete rows that disappeared upstream (except track stops, replaced per track);
   `StaleDataCollector` does, see below.
 - Track stops: the `stopsInTrip` feed is **not ordered by track** (one day of the 2022 fixture: 21,897 rows of 1,332

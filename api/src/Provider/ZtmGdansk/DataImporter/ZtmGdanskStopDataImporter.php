@@ -21,6 +21,7 @@
 namespace App\Provider\ZtmGdansk\DataImporter;
 
 use App\DataImport\ProgressReporterInterface;
+use App\DataImport\TableSlugs;
 use App\DataImport\TableUpserter;
 use App\Event\DataUpdateEvent;
 use App\Provider\ZtmGdansk\ZtmGdanskConfig;
@@ -38,6 +39,7 @@ class ZtmGdanskStopDataImporter extends AbstractDataImporter
     public function __construct(
         private readonly Connection $connection,
         private readonly TableUpserter $upserter,
+        private readonly TableSlugs $slugs,
         private readonly JsonStreamer $jsonStreamer,
         private readonly IdUtils $idUtils,
         private readonly ZtmGdanskConfig $config,
@@ -49,13 +51,20 @@ class ZtmGdanskStopDataImporter extends AbstractDataImporter
     public function import(ProgressReporterInterface $reporter, DataUpdateEvent $event): void
     {
         $days  = $this->config->scheduleDays;
-        $count = $this->connection->transactional(fn () => $this->upserter->upsert(
-            table: 'stop',
-            rows: $this->getStopsFromZtmApi($reporter),
-            providerId: ZtmGdanskProvider::IDENTIFIER,
-            import: $event->import,
-            types: ['on_demand' => ParameterType::BOOLEAN],
-        ));
+        $count = $this->connection->transactional(function () use ($reporter, $event) {
+            $count = $this->upserter->upsert(
+                table: 'stop',
+                rows: $this->getStopsFromZtmApi($reporter),
+                providerId: ZtmGdanskProvider::IDENTIFIER,
+                import: $event->import,
+                types: ['on_demand' => ParameterType::BOOLEAN],
+            );
+
+            // a stop's slug is its name and variant, "piotrkowska-02"
+            $this->slugs->update('stop', ZtmGdanskProvider::IDENTIFIER, 'name', 'variant');
+
+            return $count;
+        });
 
         $reporter->progress($days, max: $days, comment: sprintf('OK, %d stops', $count), finished: true);
     }

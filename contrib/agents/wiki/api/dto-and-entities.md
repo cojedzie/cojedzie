@@ -25,6 +25,26 @@ Every entity implements `Entity` (which extends `Dto\Referable`) and gets `Provi
 `ProviderEntity`). Imported entities also use `ImportedTrait` (`import_id` → `ImportEntity`), which is what the
 `?import=` filter queries.
 
+## Slugs
+
+A **slug** stands in for the id in the frontend's URLs (`/trojmiasto/timetable/stops/piotrkowska-02`): ASCII,
+lowercase, words separated by dashes, Polish letters transliterated (`Łostowice` → `lostowice`). Stops have one
+(`stop.slug`, `Stop.slug`), made of the name and the variant, or the name alone without a variant.
+
+- `Service\Slugger::slug(...$parts)` makes it (Symfony's `AsciiSlugger` with the fixed locale `pl`, lowercased), and
+  `unique($bases)` settles clashes: of the ids sharing a base slug, the first in natural order of ids (`999` before
+  `1000`) keeps it, the others get the lowest free numeric suffix from 2 (`domeyki-01-2`), skipping slugs other rows
+  have as their own base. The same rows always give the same slugs. ZTM has 31 such clashes (2026-10-28), streets of the
+  same name in Gdańsk and Gdynia.
+- `DataImport\TableSlugs::update($table, $provider, ...$columns)` writes them for **all** the provider's rows of a
+  table, not only those an import wrote, as the column is unique per provider (`stop_provider_slug_idx` on
+  `provider_id, slug`) and a stop missing from the feed stays until stale data is collected. Only changed slugs are
+  written, first set to `NULL` (the unique index allows any number) so a slug can move between rows. A row whose columns
+  give an empty slug is named by its provider-local id. It opens no transaction.
+- The column is nullable: a stop gets its slug in the transaction that imports it, and one written by an import on an
+  older image has none until the next import. Clients fall back to the id when `slug` is null or missing (older nodes).
+- A slug changes when its stop is renamed or a clash appears or goes, so it is not a stable key: the API keys by id.
+
 ## Entity graph
 
 ```
@@ -44,7 +64,7 @@ and `TripStopEntity` also carries `arrival`/`departure`.
 | `OperatorEntity` | `Operator` | |
 | `LineEntity` | `Line` | `operator`, `tracks` |
 | `TrackEntity` | `Track` | `stops` (flattened from `stopsInTrack[].stop`), `line`, `origin` (= `origin.stop`, column `track.origin_id`), `destination` (= `final.stop`, column `track.final_id`); both are stored, set from the first and last of `stopsInTrack` by `setStopsInTrack()` or by the importer, so listing tracks loads no stops in track, `kind` (`TrackKind`: `main`, `side`, `non-passenger`; column `track.kind`, default `side`, ADR 0031) |
-| `StopEntity` | `Stop` | lat/lon → `Location`; `destinations` only filled by an embed |
+| `StopEntity` | `Stop` | lat/lon → `Location`; `slug` (see [Slugs](#slugs)); `destinations` only filled by an embed |
 | `TripEntity` | `Trip` | `timetable` (from `stops`), `track`, `serviceDay` (from `service_date`, Y-m-d in the provider's zone) |
 | `TrackStopEntity` | `TrackStop` | `stop`, `track`, `order`; `travelTime` only with `include=travel-time`, see [Travel times](#travel-times) |
 | `TripStopEntity` | `TimetableEntry` | `arrival`, `departure`, `stop`, `order`, `track` (via trip), `trip` |
