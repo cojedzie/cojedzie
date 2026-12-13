@@ -75,7 +75,15 @@ which have no place for it.
   was called at before. A trip that doesn't call at the track's first stop is left out; an even number of trips
   gives the mean of the two middle ones, rounded.
 - `TravelTimes::ofTrack()` reads the track's stops and the day's trip stops (two DQL queries with array hydration)
-  and gives a `Map` from the track stop's order to seconds.
+  and caches the result, a `Map` from the track stop's order to seconds, in the pool `cache.travel_times` (Redis,
+  `cache.adapter.redis_tag_aware` at `COJEDZIE_REDIS_URL`, three days' lifetime; a tag-aware array adapter in the
+  test env). The key is a hash of provider, track and date; the entry is tagged `provider.<identifier>`. A day
+  without trips is cached too.
+- `TravelTimes::onImportFinished()` invalidates the tags of every provider `ProviderResolver` serves when an import
+  ends (`ImportFinishedEvent`, any status): one import writes all providers, and a failed or superseded one may have
+  written part of a timetable (ADR 0044). The lifetime is only a fallback for an end that was missed.
+- Responses that include travel times are `Cache-Control: max-age=3600, public` (`TravelTimes::MAX_AGE`, set by
+  `TrackStopsController::withTravelTimes()`); short, as a request without `date` means another day after midnight.
 
 ## Converters (`src/DataConverter`)
 

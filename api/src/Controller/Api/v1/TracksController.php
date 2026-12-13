@@ -103,8 +103,11 @@ class TracksController extends Controller
     ): Response {
         $stops = $trackRepository->stops(...$requirements);
 
-        return $this->apiResponseFactory->createCollectionResponse($stops, context: [
-            'groups' => $this->apiResponseFactory->extractGroupsFromRequirements($requirements),
-        ]);
+        return TrackStopsController::withTravelTimes(
+            $this->apiResponseFactory->createCollectionResponse($stops, context: [
+                'groups' => $this->apiResponseFactory->extractGroupsFromRequirements($requirements),
+            ]),
+            $requirements,
+        );
     }
 }

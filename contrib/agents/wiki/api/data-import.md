@@ -54,6 +54,8 @@ done. Nothing is added to the graph at runtime. An importer whose dependencies a
   then it deletes the key. Without a Sentry DSN the hub returns no check-in id and nothing is stored. An unreachable
   Redis only logs cache warnings: the import doesn't depend on it. An import that fails to start opens no check-in;
   the monitor reports the run as missed, and the handler logs the error as critical.
+- `App\Service\TravelTimes` invalidates the cached travel times of every provider on `ImportFinishedEvent`, whatever
+  the status (see [dto-and-entities.md](dto-and-entities.md#travel-times)).
 - Nodes and jobs store their progress (`progress`, `progress_max`, `progress_comment`, integers and 255 characters)
   through `DataImport\PersistingProgressReporter`, which wraps the reporter the runner gives a node (its import,
   `jobEnded()`, `jobsEnded()`) or a job (`runJob()`): one DQL UPDATE by id at most once a second, and always when

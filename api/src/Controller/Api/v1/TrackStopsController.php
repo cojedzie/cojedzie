@@ -34,8 +34,10 @@ use App\Filter\Binding\Http\ParameterBindingProvider;
 use App\Filter\Binding\Http\RelatedFilterParameterBinding;
 use App\Filter\Binding\Http\TravelTimesParameterBinding;
 use App\Filter\Requirement\FieldFilterOperator;
+use App\Filter\Requirement\IncludeTravelTimes;
 use App\Filter\Requirement\Requirement;
 use App\Provider\TrackRepository;
+use App\Service\TravelTimes;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\Response;
@@ -80,9 +82,28 @@ class TrackStopsController extends Controller
     ): Response {
         $stops = $trackRepository->stops(...$requirements);
 
-        return $this->apiResponseFactory->createResponse($stops, context: [
-            'groups' => $this->apiResponseFactory->extractGroupsFromRequirements($requirements),
-        ]);
+        return self::withTravelTimes(
+            $this->apiResponseFactory->createResponse($stops, context: [
+                'groups' => $this->apiResponseFactory->extractGroupsFromRequirements($requirements),
+            ]),
+            $requirements,
+        );
+    }
+
+    /**
+     * Lets clients and proxies keep a response with travel times: they change only with an import, and computing
+     * them reads every trip of the track's day.
+     *
+     * @param list<Requirement> $requirements
+     */
+    public static function withTravelTimes(Response $response, array $requirements): Response
+    {
+        if (array_any($requirements, fn (Requirement $requirement) => $requirement instanceof IncludeTravelTimes)) {
+            $response->setPublic();
+            $response->setMaxAge(TravelTimes::MAX_AGE);
+        }
+
+        return $response;
     }
 
     public static function getParameterBindings(): ParameterBinding
