@@ -31,6 +31,13 @@ stops sharing a slug, the first by provider-local id in natural order keeps it a
 numeric suffix from 2, skipping slugs other stops have of their own. The same stored stops always give the same slugs.
 The column is nullable; a migration adding slugs fills them with the same code.
 
+A stop's page is `/:provider/timetable/:stop`, on the same URL level as the line pages under
+`/:provider/timetable/lines/:line`, which riders read as "the timetable on a stop" and keep short. So `lines` is a
+reserved slug: no stop gets it, the stop that would takes the next suffix (`lines-2`) by the same tie-break, and the
+router matches the static `lines` before a stop. A stop named "Lines" would otherwise make
+`/:provider/timetable/lines/…` ambiguous. Another word the timetable puts at that level has to be reserved the same way,
+before its routes ship.
+
 The API looks a record up by slug first, then by id (`SlugOrIdConstraint`), since a slug can look like an id. It
 returns `slug` on the DTO and keys by id everywhere else. Taking a slug is a new capability of the endpoint, so its
 version is bumped and the frontend requires it.
@@ -52,6 +59,7 @@ entry) once the stop is loaded.
 
 - Slugs are made by `Slugger` and written by `TableSlugs` for the whole provider, in the importer's transaction; no
   importer writes a slug column directly.
+- Every static segment the timetable's routes put next to `:stop` is a reserved stop slug in `TableSlugs`.
 - A slug column is nullable and unique on `(provider_id, slug)`; its migration fills it for existing rows.
 - An endpoint that takes a slug resolves it with `SlugOrIdConstraint` (slug first) and bumps its version.
 - Frontend links to stop pages name the stop with `stopParam`; comparisons of a stop with the route's `:stop` use

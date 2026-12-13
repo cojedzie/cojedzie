@@ -52,17 +52,20 @@ final readonly class Slugger
      * 1000) keeps it and the others get the lowest free numeric suffix from 2 (`base-2`, `base-3`), skipping slugs
      * other ids have as their base. So the same ids and bases always give the same slugs.
      *
-     * @param array<string, string> $bases base slugs by id
+     * A reserved slug is given to none of them: every id of that base gets a suffix, the first `base-2`.
+     *
+     * @param array<string, string> $bases    base slugs by id
+     * @param list<string>          $reserved slugs no id may have, e.g. ones URLs use at the same level
      *
      * @return array<string, string> slugs by id
      */
-    public function unique(array $bases): array
+    public function unique(array $bases, array $reserved = []): array
     {
         $ids = array_map(strval(...), array_keys($bases));
         usort($ids, strnatcmp(...));
 
-        $taken  = array_fill_keys(array_values($bases), true);
-        $kept   = [];
+        $taken  = array_fill_keys([...array_values($bases), ...$reserved], true);
+        $kept   = array_fill_keys($reserved, true);
         $result = [];
 
         foreach ($ids as $id) {

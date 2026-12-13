@@ -57,8 +57,8 @@ const times = computed(() => {
 /** The line's timetable at the stop, keeping the track and starting at today */
 function stopRoute(stop: Stop): RouteLocationRaw {
     return {
-        name: "timetable-line-stop",
-        params: { line: props.track.line.id, stop: stopParam(stop) },
+        name: "timetable-stop-line",
+        params: { stop: stopParam(stop), line: props.track.line.id },
         query: { track: props.track.id },
     };
 }

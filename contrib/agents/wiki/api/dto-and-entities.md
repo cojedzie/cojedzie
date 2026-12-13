@@ -27,7 +27,7 @@ Every entity implements `Entity` (which extends `Dto\Referable`) and gets `Provi
 
 ## Slugs
 
-A **slug** stands in for the id in the frontend's URLs (`/trojmiasto/timetable/stops/piotrkowska-02`): ASCII,
+A **slug** stands in for the id in the frontend's URLs (`/trojmiasto/timetable/piotrkowska-02`): ASCII,
 lowercase, words separated by dashes, Polish letters transliterated (`Łostowice` → `lostowice`). Stops have one
 (`stop.slug`, `Stop.slug`), made of the name and the variant, or the name alone without a variant.
 
@@ -41,6 +41,10 @@ lowercase, words separated by dashes, Polish letters transliterated (`Łostowice
   `provider_id, slug`) and a stop missing from the feed stays until stale data is collected. Only changed slugs are
   written, first set to `NULL` (the unique index allows any number) so a slug can move between rows. A row whose columns
   give an empty slug is named by its provider-local id. It opens no transaction.
+- Some slugs are **reserved** for a table (`TableSlugs::RESERVED`, passed to `unique($bases, $reserved)`): no row
+  gets them, every row of that base takes a suffix (`lines-2`). Stops can't be `lines`, as stop pages
+  (`/:provider/timetable/:stop`) share the URL level with the line pages (`/:provider/timetable/lines/:line`), see
+  ADR 0045.
 - The column is nullable: a stop gets its slug in the transaction that imports it, and one written by an import on an
   older image has none until the next import. Clients fall back to the id when `slug` is null or missing (older nodes).
 - A slug changes when its stop is renamed or a clash appears or goes, so it is not a stable key: the API keys by id.

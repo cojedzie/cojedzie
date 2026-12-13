@@ -76,6 +76,14 @@ final class ZtmGdanskStopDataImporterTest extends ImporterTestCase
         ], $this->connection->fetchAllNumeric('SELECT id, slug FROM stop ORDER BY id'));
     }
 
+    public function testNoStopIsCalledLines(): void
+    {
+        // stop pages share their URL level with /timetable/lines/
+        $this->import($this->newImport(), [$this->stop(1, 'Lines', null)]);
+
+        $this->assertSame([['lines-2']], $this->connection->fetchAllNumeric('SELECT slug FROM stop'));
+    }
+
     public function testReimportKeepsTheSlugs(): void
     {
         $stops = [$this->stop(2, 'Oliwa', '01'), $this->stop(1, 'Oliwa', '01')];

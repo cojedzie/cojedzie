@@ -35,6 +35,16 @@ final readonly class TableSlugs
 {
     private const int BATCH_SIZE = 100;
 
+    /**
+     * Slugs a table's rows never get, the next suffix taking their place. A stop's page is `/:provider/timetable/:stop`,
+     * next to the line pages under `/:provider/timetable/lines/`, so no stop may be called `lines`.
+     *
+     * @var array<string, list<string>>
+     */
+    private const array RESERVED = [
+        'stop' => ['lines'],
+    ];
+
     public function __construct(
         private Connection $connection,
         private Slugger $slugger = new Slugger(),
@@ -70,7 +80,7 @@ final readonly class TableSlugs
         }
 
         $changed = array_filter(
-            $this->slugger->unique($bases),
+            $this->slugger->unique($bases, self::RESERVED[$table] ?? []),
             fn (string $slug, string|int $id) => $rows[$id]['slug'] !== $slug,
             ARRAY_FILTER_USE_BOTH,
         );
