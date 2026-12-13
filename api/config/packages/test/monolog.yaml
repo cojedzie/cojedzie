@@ -1,7 +1,10 @@
 monolog:
     handlers:
+        # a file a day, the last 2 kept, and no debug messages (queries mostly): every test run would add tens of
+        # megabytes, and the tests read their logs through handlers of their own
         main:
-            type: stream
+            type: rotating_file
             path: "%kernel.logs_dir%/%kernel.environment%.log"
-            level: debug
+            max_files: 2
+            level: info
             channels: ["!event"]

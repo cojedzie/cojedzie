@@ -21,6 +21,10 @@ Both tasks pass `APP_ENV=test` to the container: compose loads `api/.env.local` 
 `KernelTestCase` prefers the environment over `phpunit.xml.dist`, so a local `APP_ENV=dev` would boot the wrong
 kernel ("Could not find service test.service_container").
 
+Logs go to `api/var/log/<env>-<date>.log`, a file a day: the test kernel keeps the last 2 at `info` (no debug
+queries, a run writes kilobytes), the dev stack the last 3 at `debug`. Unrotated, they grew to gigabytes and filled the
+disk. Tests that check what was logged give the code a logger of their own (Monolog's `TestHandler`).
+
 `task test:behat` deletes `api/var/db/test.db` and rebuilds it from the **SQLite migrations**, so a broken
 migration fails the run (that's how two SQLite migration bugs were found). Every scenario then runs in a
 transaction that is rolled back (`dama/doctrine-test-bundle`, using savepoints, which DBAL 4 always enables).

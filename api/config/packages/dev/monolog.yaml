@@ -1,8 +1,10 @@
 monolog:
     handlers:
+        # a file a day, the last 3 kept: the stack logs every query, a never rotated log grew to gigabytes
         main:
-            type: stream
+            type: rotating_file
             path: "%kernel.logs_dir%/%kernel.environment%.log"
+            max_files: 3
             level: debug
             channels: ["!event"]
         # uncomment to get logging in your browser
