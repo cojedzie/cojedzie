@@ -12,6 +12,7 @@
     "@eslint/js": "^10.0.1",
     "@floating-ui/dom": "^1.8.0",
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",
+<<<<<<< HEAD
     "@sentry/vite-plugin": "^11.9.0",
     "@sentry/vue": "^11.9.0",
     "@storybook/addon-docs": "^10.6.5",
@@ -23,6 +24,19 @@
     "@types/leaflet": "^1.7.5",
     "@types/lodash": "^4.14.168",
     "@types/node": "^24.19.2",
+=======
+    "@sentry/vite-plugin": "^11.27.0",
+    "@sentry/vue": "^11.27.0",
+    "@storybook/addon-docs": "^10.6.10",
+    "@storybook/vue3-vite": "^10.6.10",
+    "@tabler/icons-vue": "^3.57.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/ejs": "^3.0.5",
+    "@types/express": "^5.0.6",
+    "@types/leaflet": "^1.9.23",
+    "@types/lodash": "^4.17.28",
+    "@types/node": "^26.6.12",
+>>>>>>> efa3db3b (build(front): Bump the front group in /front with 14 updates)
     "@types/semver": "^7.3.5",
     "@types/yargs": "^17.0.35",
     "@vitejs/plugin-vue": "^6.0.10",
@@ -30,6 +44,7 @@
     "@vue/devtools-api": "^8",
     "@vue/test-utils": "^2.5.1",
     "@xmldom/xmldom": "^0.9.12",
+<<<<<<< HEAD
     "axios": "^1.21.0",
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.8",
@@ -43,36 +58,74 @@
     "module-alias": "^2.2.2",
     "moment": "^2.22.2",
     "prettier": "^3.9.10",
+=======
+    "axios": "^1.22.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-storybook": "^10.6.10",
+    "eslint-plugin-vue": "^10.13.0",
+    "globals": "^17.15.0",
+    "happy-dom": "^21.0.4",
+    "leaflet": "^1.7.1",
+    "lodash": "^4.17.21",
+    "maplibre-gl": "^6.22.0",
+    "module-alias": "^2.3.5",
+    "prettier": "^3.10.2",
+>>>>>>> efa3db3b (build(front): Bump the front group in /front with 14 updates)
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sass": "^1.107.0",
     "storybook": "^10.6.5",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
+<<<<<<< HEAD
     "typescript-eslint": "^8.72.1",
     "uuid": "^14.0.3",
     "vite": "^8.3.5",
     "vite-plugin-imagemin": "^0.6.1",
+=======
+    "typescript-eslint": "^8.75.0",
+    "uuid": "^14.0.3",
+    "vite": "^8.4.2",
+    "vite-plugin-image-optimizer": "^2.0.3",
+>>>>>>> efa3db3b (build(front): Bump the front group in /front with 14 updates)
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.0.5",
     "vue": "^3.5.44",
     "vue-dragscroll": "^4.0.6",
+<<<<<<< HEAD
     "vue-eslint-parser": "^10.4.1",
     "vue-router": "^5.4.0",
+=======
+    "vue-eslint-parser": "^10.5.1",
+    "vue-router": "^5.7.1",
+>>>>>>> efa3db3b (build(front): Bump the front group in /front with 14 updates)
     "vue-tsc": "^3",
     "workbox-build": "^7.4.1",
     "workbox-window": "^7.4.1"
   },
   "dependencies": {
+<<<<<<< HEAD
     "@sentry/node": "^11.9.0",
     "@vueuse/core": "^15.0.0",
     "browserslist": "^4.21.5",
+=======
+    "@sentry/node": "^11.27.0",
+    "@vueuse/core": "^15.1.0",
+    "browserslist": "^4.29.6",
+>>>>>>> efa3db3b (build(front): Bump the front group in /front with 14 updates)
     "browserslist-useragent": "^4.0.0",
     "ejs": "^7.0.2",
     "express": "^5.3.0",
     "pinia": "^4.1.0",
+<<<<<<< HEAD
     "semver": "^7.3.5",
     "yargs": "^18.2.0"
+=======
+    "semver": "^7.8.6",
+    "temporal-polyfill": "^1.0.9",
+    "yargs": "^18.2.1"
+>>>>>>> efa3db3b (build(front): Bump the front group in /front with 14 updates)
   },
   "scripts": {
     "build:server": "tsc -p server",
