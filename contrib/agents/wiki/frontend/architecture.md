@@ -194,6 +194,8 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   `fixedWidth`) or `stacked`: layers placed with `scale` and `x`/`y` in em, for combinations Tabler lacks. `UiIcon`
   sizes icons to 1em and crops the 2px padding of Tabler's grid off the view box (`2 2 20 20`), so they fill the box;
   our icons are drawn on the same 24×24 grid and take it too. The Storybook `Ui/Icon` page shows the whole catalog.
+  `resources/icons/light/fast-train.svg` is left out of the registry on purpose: it is drawn for intercity trains,
+  which the app doesn't support yet; register it as that line type's icon when it does.
 - `src/stories` + `.storybook` — Storybook, served at http://storybook.cojedzie.localhost through nginx in docker
   (`nginx/storybook.conf`; also published on port 6006). It gets its own host because Storybook injects preview
   scripts at root paths that ignore a Vite `base`, so it can't live under a path of the app's host. The `storybook`
@@ -471,6 +473,10 @@ style inside child components (ADR 0036). There is no Sass and no PostCSS.
   attributes, so scoped styles still apply to map markers. Tests checking that an element has no attributes must
   ignore `data-v-*`; tests and scripts must not find elements by class names that styles may rename (UiDialog's
   backdrop click compares the event target instead).
+- **Modern CSS, nested**: rules nest under their component's selectors (`& .day`, `&.selected`), never repeat a
+  flat selector at the top level. Use logical properties (`margin-inline`, `padding-block`, `margin-inline-start`),
+  `:not(:last-child)` rather than setting a property and undoing it, `:is()` rather than listing selector
+  combinations, `translate` / `rotate` rather than `transform`, and transitions that name their properties.
 - **Layout by the container's width** uses container queries: `DeparturesList` is `container: departures /
   inline-size`, and a departure lays itself out with `@container departures (width >= 576px)`.
 - **Tokens and shared looks** are in `styles/tailwind.css`: `@theme static` blocks (static, so tokens only component
