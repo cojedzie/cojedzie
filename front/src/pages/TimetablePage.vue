@@ -61,7 +61,7 @@
                     />
                     <p v-else-if="onLine" class="hint">
                         Wybierz przystanek na trasie linii
-                        <line-symbol v-if="line?.id === route.params.line" :line="line" />
+                        <line-symbol v-if="line && isLineParam(line, route.params.line)" :line="line" />
                     </p>
                     <p v-else class="hint">Wybierz przystanek albo linię</p>
                 </router-view>
@@ -73,8 +73,16 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from "vue";
 import { type RouteLocationRaw, useRoute, useRouter } from "vue-router";
-import { isStopParam, type Line, type Stop, type StopWithDestinations, type Track } from "@/model";
-import { linesOfStop, stopLinesRoute, timetableLinesFromParams, toggleLine } from "@/timetable";
+import {
+    isLineParam,
+    isStopParam,
+    lineParam,
+    type Line,
+    type Stop,
+    type StopWithDestinations,
+    type Track,
+} from "@/model";
+import { lineParams, linesOfStop, stopLinesRoute, timetableLinesFromParams, toggleLine } from "@/timetable";
 import { BREADCRUMB_HOLD_MS, useBreadcrumbs } from "@/composables/useBreadcrumbs";
 import { useHeightWhileBusy } from "@/composables/useHeightWhileBusy";
 import { useHeld } from "@/composables/useHeld";
@@ -116,7 +124,7 @@ const onLineRoute = computed(() => route.params.line !== undefined);
 // the heading names only the line or stop its route names, and like the crumbs keeps the previous one while the next
 // loads, rather than flashing a placeholder between two names
 const headingLine = useHeld(
-    () => (line.value && line.value.id === route.params.line ? line.value : null),
+    () => (line.value && isLineParam(line.value, route.params.line) ? line.value : null),
     BREADCRUMB_HOLD_MS,
 );
 const headingStop = useHeld(
@@ -143,16 +151,23 @@ const lineAtStop = (line: Line, toggle = false): RouteLocationRaw =>
         toggle
             ? toggleLine(
                   shownLines.value,
-                  line.id,
-                  stopLines.value.map(({ line }) => line.id),
+                  lineParam(line),
+                  stopLines.value.map(({ line }) => lineParam(line)),
               )
-            : [line.id],
+            : [lineParam(line)],
     );
 const wholeStop = computed(() => linesAtStop([]));
 
-/** The ids of the lines the open stop's timetable shows: a line at a stop's line, or the ones its `:lines` limit it
- * to; none for all of them */
-const shownLines = computed((): string[] => (route.params.stop ? timetableLinesFromParams(route.params) : []));
+/** The lines the open stop's timetable shows, named as URLs name them (a line's slug, as far as the stop's lines tell
+ * it): a line at a stop's line, or the ones its `:lines` limit it to; none for all of them */
+const shownLines = computed((): string[] =>
+    route.params.stop
+        ? lineParams(
+              timetableLinesFromParams(route.params),
+              stopLines.value.map(({ line }) => line),
+          )
+        : [],
+);
 
 // the line picker shows the lines shown: a line at a stop's line as soon as it is loaded, the lines a stop is limited
 // to once its lines are, none for a whole stop; a line the stop doesn't have is left out
@@ -161,10 +176,10 @@ const pickedLines = computed((): Line[] => {
         return headingLine.value ? [headingLine.value] : [];
     }
 
-    return stopLines.value.map(({ line }) => line).filter(line => shownLines.value.includes(line.id));
+    return stopLines.value.map(({ line }) => line).filter(line => shownLines.value.includes(lineParam(line)));
 });
 
-const choose = (lines: Line[]) => void router.push(linesAtStop(lines.map(line => line.id)));
+const choose = (lines: Line[]) => void router.push(linesAtStop(lines.map(lineParam)));
 </script>
 
 <style scoped>

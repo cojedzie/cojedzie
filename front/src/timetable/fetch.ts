@@ -107,19 +107,21 @@ export type LineWithTracks = {
     tracks: Track[];
 };
 
-/** Fetches a line and its tracks with their stops, or `null` when the provider has no such line. */
+/**
+ * Fetches a line and its tracks with their stops, or `null` when the provider has no such line. The line is named as
+ * a URL names it, by its slug or its id (details 1.1); its tracks are asked for by the id the details return.
+ */
 export async function fetchLine(client: Client, line: string): Promise<LineWithTracks | null> {
     try {
-        const [details, tracks] = await Promise.all([
-            client.get("v1_line_details", { version: "^1.0", params: { line } }),
-            // `kind` is there from version 1.1; non-passenger tracks never are (ADR 0031)
-            client.get("v1_track_list", {
-                version: "^1.1",
-                query: { line, embed: "stops", limit: LINE_TRACKS_LIMIT },
-            }),
-        ]);
+        const details = await client.get("v1_line_details", { version: "^1.1", params: { line } });
+        const found = details.data as Line;
+        // `kind` is there from version 1.1; non-passenger tracks never are (ADR 0031)
+        const tracks = await client.get("v1_track_list", {
+            version: "^1.1",
+            query: { line: found.id, embed: "stops", limit: LINE_TRACKS_LIMIT },
+        });
 
-        return { line: details.data as Line, tracks: tracks.data as Track[] };
+        return { line: found, tracks: tracks.data as Track[] };
     } catch (error) {
         if (isNotFound(error)) {
             return null;

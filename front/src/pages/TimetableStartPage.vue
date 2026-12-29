@@ -62,6 +62,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import api from "@/api";
 import { useHistoryStore } from "@/stores/history";
+import { lineParam } from "@/model";
 import { type LineTrack, trackEndsLabel } from "@/timetable";
 import { searchLineTracks } from "@/components/line/search";
 import LineSymbol from "@/components/line/LineSymbol.vue";
@@ -164,7 +165,9 @@ function lineLink({ line, track }: LineTrack) {
         return {};
     }
 
-    return { to: { name: "timetable-line", params: { line: line.id }, query: track ? { track: track.id } : {} } };
+    return {
+        to: { name: "timetable-line", params: { line: lineParam(line) }, query: track ? { track: track.id } : {} },
+    };
 }
 </script>
 

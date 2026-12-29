@@ -20,7 +20,10 @@
 import { describe, expect, it } from "vitest";
 import { Temporal } from "@/time";
 import {
+    canonicalLineParams,
     canonicalStopParams,
+    lineIds,
+    lineParams,
     stopLinesRoute,
     timetableDateFromQuery,
     timetableDateQuery,
@@ -126,5 +129,31 @@ describe("canonicalStopParams", () => {
     it("leaves a stop named by its slug, or one without a slug named by its id", () => {
         expect(canonicalStopParams({ provider: "p", stop: "brama-wyzynna-01" }, stop)).toBeNull();
         expect(canonicalStopParams({ provider: "p", stop: "1001" }, { id: "1001", slug: null })).toBeNull();
+    });
+});
+
+describe("lines named by their slugs", () => {
+    const lines = [
+        { id: "t::8", slug: "8" },
+        { id: "t::n1", slug: "n1" },
+        // the id of this line is the slug of the first
+        { id: "8", slug: "8-2" },
+        { id: "t::old", slug: null },
+    ];
+
+    it("names a line by its slug, or by its id when it has none, leaving unknown ones", () => {
+        expect(lineParams(["t::n1", "n1", "t::old", "x"], lines)).toEqual(["n1", "n1", "t::old", "x"]);
+    });
+
+    it("reads a param as the slug first, then as the id", () => {
+        expect(lineParams(["8"], lines)).toEqual(["8"]);
+        expect(lineIds(["8", "8-2", "t::n1", "x"], lines)).toEqual(["t::8", "8", "t::n1", "x"]);
+    });
+
+    it("replaces the ids of the lines of a page, whichever of the line params it has", () => {
+        expect(canonicalLineParams({ stop: "s", line: "t::n1" }, lines)).toEqual({ stop: "s", line: "n1" });
+        expect(canonicalLineParams({ stop: "s", lines: "t::8,n1" }, lines)).toEqual({ stop: "s", lines: "8,n1" });
+        expect(canonicalLineParams({ stop: "s", line: "n1" }, lines)).toBeNull();
+        expect(canonicalLineParams({ stop: "s" }, lines)).toBeNull();
     });
 });

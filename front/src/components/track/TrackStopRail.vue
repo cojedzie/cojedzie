@@ -29,7 +29,7 @@
 <script lang="ts" setup>
 import { computed } from "vue";
 import type { RouteLocationRaw } from "vue-router";
-import { isStopParam, stopParam, type Stop, type Track } from "@/model";
+import { isStopParam, lineParam, stopParam, type Stop, type Track } from "@/model";
 import { relativeTravelTimes } from "@/timetable";
 import StopLabel from "@/components/stop/StopLabel.vue";
 
@@ -58,7 +58,7 @@ const times = computed(() => {
 function stopRoute(stop: Stop): RouteLocationRaw {
     return {
         name: "timetable-stop-line",
-        params: { stop: stopParam(stop), line: props.track.line.id },
+        params: { stop: stopParam(stop), line: lineParam(props.track.line) },
         query: { track: props.track.id },
     };
 }

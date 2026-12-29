@@ -18,7 +18,7 @@
  */
 
 import { clampDate, Temporal } from "@/time";
-import { stopParam, type Stop, type TimetableRange } from "@/model";
+import { lineParam, stopParam, type Line, type Stop, type TimetableRange } from "@/model";
 
 /**
  * The day a timetable page shows, from its `?date=` (Y-m-d), kept to the days the timetable has; without one, or with
@@ -95,6 +95,48 @@ export function canonicalStopParams<Params extends { stop?: unknown }>(
     const canonical = stopParam(stop);
 
     return params.stop === canonical ? null : { ...params, stop: canonical };
+}
+
+/**
+ * The line params as the URLs name the lines (`lineParam`, the slug): the ones naming a known line by its id, or by the
+ * slug it has now, turned to it; unknown ones stay as they are.
+ */
+export function lineParams(params: string[], lines: Pick<Line, "id" | "slug">[]): string[] {
+    return params.map(param => {
+        const line = lines.find(known => param === known.slug) ?? lines.find(known => param === known.id);
+
+        return line ? lineParam(line) : param;
+    });
+}
+
+/**
+ * The ids of the lines the params name, for requests; a param that names no known line is passed as it is. A slug wins
+ * over an id that looks the same.
+ */
+export function lineIds(params: string[], lines: Pick<Line, "id" | "slug">[]): string[] {
+    return params.map(
+        param => (lines.find(known => param === known.slug) ?? lines.find(known => param === known.id))?.id ?? param,
+    );
+}
+
+/**
+ * The params of a page naming its lines (`:line` or `:lines`) as its URLs do (`lineParam`, the slug), the others kept;
+ * none when they already do. A page opened by a line's id is replaced by them.
+ */
+export function canonicalLineParams<Params extends { line?: unknown; lines?: unknown }>(
+    params: Params,
+    lines: Pick<Line, "id" | "slug">[],
+): Params | null {
+    const given = timetableLinesFromParams(params);
+    const canonical = lineParams(given, lines);
+
+    if (canonical.join(",") === given.join(",")) {
+        return null;
+    }
+
+    return typeof params.line === "string"
+        ? { ...params, line: canonical[0] }
+        : { ...params, lines: canonical.join(",") };
 }
 
 function parseDate(value: unknown): Temporal.PlainDate | undefined {
