@@ -322,6 +322,25 @@ describe("the line page", () => {
         expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable");
     });
 
+    it("opens a line by its slug, asking for its tracks by its id, and replaces a URL naming it by its id", async () => {
+        const slugged = { ...eight, slug: "osiem" };
+        get.mockImplementation((endpoint: string, options: { params?: { line?: string } }) =>
+            endpoint === "v1_line_details" && ["l8", "osiem"].includes(options.params?.line ?? "")
+                ? Promise.resolve({ data: slugged })
+                : answer(endpoint, options as never),
+        );
+
+        const bySlug = await mountSection("/trojmiasto/timetable/lines/osiem");
+        expect(bySlug.router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/osiem");
+        expect(requests("v1_track_list").map(([, { query }]) => query.line)).toEqual(["l8"]);
+
+        get.mockClear();
+        const byId = await mountSection("/trojmiasto/timetable/lines/l8");
+        expect(byId.router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/osiem");
+        // the same line isn't asked for again
+        expect(requests("v1_line_details")).toHaveLength(1);
+    });
+
     it("names the stops by their slugs, also the one across the street", async () => {
         const { wrapper, router } = await mountSection("/trojmiasto/timetable/zaspa-01/lines/l7?track=t7a");
 

@@ -439,6 +439,18 @@ bookmark, a link from a node without slugs) is replaced in place by it: `canonic
 is added and Back skips the id URL. The page then sees the same stop under its new param and fetches nothing again.
 Only one stop is named by `:stop`; several stops in one timetable (#159) would need a list of them there.
 
+**Lines in URLs are named by their slugs too** (`/trojmiasto/timetable/lines/n1`, `/piotrkowska-02/lines/8,n1`), the
+slug being the line's symbol in lowercase. `Line.slug` may be null or missing as well, so links name a line by
+`lineParam(line)` (`model/line.ts`: the slug, else the id), and whatever compares a line with the route's `:line` uses
+`isLineParam(line, param)` (the crumbs, the layout's heading and hint, the stop page's line at the stop). Only
+`v1_line_details` takes a slug (version `^1.1`, older nodes are skipped, a slug winning over an id that looks the same);
+the line's tracks and the stop's timetable are asked for by the id it returns: the line page fetches the details first,
+the stop page turns its line params to ids with `lineIds(params, stopLines)` from the stop's tracks (`fetchTimetableDay`
+takes ids). A param that is an id, or a slug the line no longer has, is replaced in place by the current slug URL once the
+page loaded the line (`canonicalLineParams`, as for stops, with `router.replace`, no history entry); the stop page
+replaces its stop and lines in one go. `lineParams(params, lines)` names the lines shown as URLs do, for the toggling of
+lines and the line picker, so an id URL toggles into slug ones.
+
 The lines shown are the route's `:line`, or the ones its `:lines` names, separated by commas (`lines/2,11`, read by
 `timetableLinesFromParams`, written by `stopLinesRoute`), or none for all of them; `fetchTimetableDay` passes them as `lines`, which the API takes as a
 comma-separated `line`. Nothing remembers them: the URL is the view (#216), and picking a date keeps them. With one line

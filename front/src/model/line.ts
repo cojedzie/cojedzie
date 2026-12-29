@@ -24,12 +24,24 @@ export type LineType = "tram" | "bus" | "trolleybus" | "train" | "other" | "unkn
 
 export interface Line {
     id: string;
+    /** What the line's pages are named by in URLs, "n1"; null or missing from older nodes, see `lineParam` */
+    slug?: string | null;
     symbol: string;
     type: LineType;
     operator?: Identity<Operator> | Operator;
     night: boolean;
     fast: boolean;
     $type: "vnd.cojedzie.line";
+}
+
+/** What a URL names the line by: its slug, or its id when a node gives it none */
+export function lineParam(line: Pick<Line, "id" | "slug">): string {
+    return line.slug || line.id;
+}
+
+/** Whether the line is the one a URL names, by its slug or its id */
+export function isLineParam(line: Pick<Line, "id" | "slug">, param: unknown): boolean {
+    return param !== undefined && (param === line.id || param === line.slug);
 }
 
 export interface Operator {

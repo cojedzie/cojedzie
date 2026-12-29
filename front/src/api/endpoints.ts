@@ -73,7 +73,7 @@ export const endpoints: Endpoints = {
     },
     v1_line_details: {
         template: "/api/v1/{provider}/lines/{line}",
-        version: "1.0",
+        version: "1.1",
     },
     v1_provider_details: {
         template: "/api/v1/providers/{provider}",

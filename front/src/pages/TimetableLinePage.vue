@@ -24,8 +24,9 @@ import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue"
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import api from "@/api";
-import { convertTimetableRange, isStopParam, stopParam, type Line, type Stop, type Track } from "@/model";
+import { convertTimetableRange, isLineParam, isStopParam, stopParam, type Line, type Stop, type Track } from "@/model";
 import {
+    canonicalLineParams,
     chooseTrack,
     fetchLine,
     fetchTravelTimes,
@@ -76,6 +77,12 @@ watch(
             return;
         }
 
+        // the URL naming the line loaded by its slug instead of its id is the same page
+        if (found.value && isLineParam(found.value.line, id)) {
+            nameBySlug(found.value.line);
+            return;
+        }
+
         loading.value = true;
 
         if (!ready) {
@@ -93,6 +100,7 @@ watch(
 
                 if (line) {
                     emit("line", line.line);
+                    nameBySlug(line.line);
                 }
             }
         } catch (error) {
@@ -106,6 +114,15 @@ watch(
     },
     { immediate: true },
 );
+
+/** A line opened by its id (a link from a node without slugs, an old bookmark) gets its slug URL in place of it */
+function nameBySlug(loaded: Line) {
+    const params = canonicalLineParams(route.params, [loaded]);
+
+    if (params) {
+        void router.replace({ name: route.name, params, query: route.query, hash: route.hash });
+    }
+}
 
 // a track picked replaces the URL's, so trying directions doesn't fill the history; with a stop open it moves to the
 // track's stop on the same spot, when the track comes by

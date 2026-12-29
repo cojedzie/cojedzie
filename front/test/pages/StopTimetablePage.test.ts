@@ -177,6 +177,38 @@ describe("StopTimetablePage", () => {
         expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/s9");
     });
 
+    it("names the lines by their slugs: asks the API for their ids and replaces ids in the URL", async () => {
+        get.mockImplementation(async (endpoint: string) => {
+            switch (endpoint) {
+                case "v1_stop_details":
+                    return { data: { ...stop, slug: "brama-wyzynna-01" } };
+                case "v1_stop_tracks":
+                    return {
+                        data: [
+                            { order: 1, track: { id: "t8", line: { ...eight, slug: "8" } } },
+                            { order: 2, track: { id: "t6", line: { ...six, slug: "6" }, destination: strzyza } },
+                        ],
+                    };
+                default:
+                    return { data: [] };
+            }
+        });
+
+        const bySlug = await mountPage("/trojmiasto/timetable/brama-wyzynna-01/lines/6,8");
+        expect(timetableQueries()).toEqual([expect.objectContaining({ line: "l6,l8" })]);
+        expect(bySlug.router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/brama-wyzynna-01/lines/6,8");
+
+        const byId = await mountPage("/trojmiasto/timetable/brama-wyzynna-01/lines/l6");
+        expect(byId.router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/brama-wyzynna-01/lines/6");
+        // the lines are the same, only their names changed
+        expect(
+            timetableQueries()
+                .slice(1)
+                .map(query => query.line),
+        ).toEqual(expect.arrayContaining(["l6"]));
+        expect(timetableQueries().map(query => query.line)).not.toContain("6");
+    });
+
     it("shows a stop's day of all lines, today without a date", async () => {
         const { wrapper } = await mountPage("/trojmiasto/timetable/s1");
         const today = todayIn(Temporal.Now.timeZoneId()).toString();

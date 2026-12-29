@@ -36,7 +36,9 @@ import { storeToRefs } from "pinia";
 import api from "@/api";
 import {
     convertTimetableRange,
+    isLineParam,
     isStopParam,
+    lineParam,
     stopParam,
     type Departure,
     type Line,
@@ -45,11 +47,14 @@ import {
     type Track,
 } from "@/model";
 import {
+    canonicalLineParams,
     canonicalStopParams,
     chooseTrack,
     fetchStopTracks,
     fetchTimetableDay,
+    lineIds,
     linesOfStop,
+    lineParams,
     stopLinesRoute,
     timetableDateFromQuery,
     timetableDateQuery,
@@ -80,9 +85,15 @@ const providerId = computed(() => route.params.provider as string);
 /** The stop as the URL names it: by its slug, or by its id until the page replaces it */
 const stopName = computed(() => route.params.stop as string);
 const lineId = computed(() => route.params.line as string | undefined);
-/** The lines shown: the line of a line at a stop, the ones a stop's timetable is limited to (`:lines`), or none for
- * all of them */
-const lines = computed(() => timetableLinesFromParams(route.params));
+/** The lines shown as the URL names them: the line of a line at a stop, the ones a stop's timetable is limited to
+ * (`:lines`), or none for all of them */
+const namedLines = computed(() => timetableLinesFromParams(route.params));
+/** The lines of the stop, once its tracks are loaded */
+const stopLines = computed(() => linesOfStop(tracks.value ?? []).map(({ line }) => line));
+/** The lines shown, named by their slugs wherever the stop's lines tell them */
+const lines = computed(() => lineParams(namedLines.value, stopLines.value));
+/** The ids of the lines shown, which the API is asked for */
+const shownIds = computed(() => lineIds(namedLines.value, stopLines.value));
 
 // on a stop's lines, each line's table leads to the line at the stop, or toggles it among the lines shown (a shift,
 // ctrl or cmd click), on the same day
@@ -90,13 +101,7 @@ const lineAtStop = (line: Line, toggle = false): RouteLocationRaw =>
     stopLinesRoute(
         providerId.value,
         stop.value ? stopParam(stop.value) : stopName.value,
-        toggle
-            ? toggleLine(
-                  lines.value,
-                  line.id,
-                  linesOfStop(tracks.value ?? []).map(({ line }) => line.id),
-              )
-            : [line.id],
+        toggle ? toggleLine(lines.value, lineParam(line), stopLines.value.map(lineParam)) : [lineParam(line)],
         typeof route.query.date === "string" ? route.query.date : undefined,
     );
 
@@ -172,9 +177,14 @@ watch(
     { immediate: true },
 );
 
-/** A stop opened by its id (a link from a node without slugs, an old bookmark) gets its slug URL in place of it */
+/**
+ * A stop or lines opened by their ids (a link from a node without slugs, an old bookmark) get their slug URL in place
+ * of it
+ */
 function nameBySlug(loaded: Stop) {
-    const params = canonicalStopParams(route.params, loaded);
+    const stopped = canonicalStopParams(route.params, loaded);
+    const lined = canonicalLineParams(stopped ?? route.params, stopLines.value);
+    const params = lined ?? stopped;
 
     if (params) {
         void router.replace({ name: route.name, params, query: route.query, hash: route.hash });
@@ -192,7 +202,7 @@ const seenAt = shallowRef<Temporal.Instant | undefined>();
 // dates, ranges and lists of lines are new objects whenever the route or the provider's details change, only another
 // day or other lines refetch
 watch(
-    [stopId, () => lines.value.join(","), () => date.value.toString(), tracks, () => range.value !== null],
+    [stopId, () => shownIds.value.join(","), () => date.value.toString(), tracks, () => range.value !== null],
     async ([stop, shownLines, day, tracks, hasTimetable], _, onCleanup) => {
         let current = true;
         onCleanup(() => (current = false));
@@ -231,7 +241,7 @@ watch(
 // the line's track at this stop, as the line page shows it: the one in the URL when it runs through this stop,
 // otherwise the line's first track through it, main before side; all the stop's tracks run through it
 const track = computed(() => {
-    const lineTracks = (tracks.value ?? []).filter(track => track.line.id === lineId.value);
+    const lineTracks = (tracks.value ?? []).filter(track => isLineParam(track.line, lineId.value));
     return chooseTrack(lineTracks, { query: route.query.track });
 });
 
@@ -245,7 +255,7 @@ const trackRoute = computed((): RouteLocationRaw | null => {
 
     return {
         name: "timetable-line",
-        params: { provider: providerId.value, line: shown.line.id },
+        params: { provider: providerId.value, line: lineParam(shown.line) },
         query: { track: shown.id },
     };
 });
