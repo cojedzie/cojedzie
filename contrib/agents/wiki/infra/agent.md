@@ -18,7 +18,12 @@ Only people with write access start a run: the action refuses everyone else, and
 comments never start one. The one exception is CI: the bot's own pushes start the CI runs on its PRs, so a failed one
 lets the bot through, and only on those runs (ADR 0047). A failure on a commit that is no longer the PR's head is
 skipped. On the bot's PRs a review comment is always part of a review, so only the review trigger
-runs there. Events run the workflow from `master`, so a change to it can only be tried after merging.
+runs there. Issue events and CI failures run the workflow from `master`; events on a PR run it from the PR's merge
+ref, which can lag behind `master` until the PR is updated. A change to the workflow can only be tried after merging.
+
+The action takes a PR whose author it can't confirm has write access for untrusted and denies every command that runs
+code from its checkout. It never confirms a bot, so the workflow turns this off on the agent's own PRs; on anyone
+else's it stays on.
 
 A run claims its issue or PR with `agent-working` and the workflow removes the label at the end, whatever happened.
 An underdefined issue gets a comment saying what is missing and `needs-info`, and at most a draft PR sketching the

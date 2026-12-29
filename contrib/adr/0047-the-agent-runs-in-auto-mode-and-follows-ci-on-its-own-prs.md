@@ -56,6 +56,9 @@ We will use option 2:
 - The agent's own bot starts a run only through the CI trigger: a failed run of the CI workflow on a push to this
   repository whose commit is the head of an open PR the bot authored. Only those runs set `allowed_bots`, to the
   agent's bot alone. The bot's comments, reviews and labels never start a run.
+- The agent runs code on its own PRs like anywhere else: the action can't confirm a bot's write access and would take
+  them for untrusted PRs, denying every command that runs code from the checkout, so the workflow turns
+  `restrict_untrusted_prs` off for the bot's own PRs. Anyone else's PR stays restricted.
 - CI fixes on a PR stop after three in a row: the next failure is handed to a human. Any other run on the PR, or a
   failure on someone else's push, starts the count again.
 - What has to happen even when the agent fails is done by the workflow, not asked of the agent: claiming the issue
@@ -86,6 +89,7 @@ We will use option 2:
   runs, where it is only `vars.AGENT_BOT_NAME`.
 - The workflow's condition lets `vars.AGENT_BOT_NAME` through only for a failed `CI` run on a `push` from this
   repository, and the run then needs an open PR by that bot whose head is the failed commit.
+- `restrict_untrusted_prs` is `false` only when the PR is authored by `vars.AGENT_BOT_NAME`, and left on otherwise.
 - The agent's job reads no secrets but `AGENT_APP_PRIVATE_KEY` and `CLAUDE_CODE_OAUTH_TOKEN`.
 - Claiming and releasing `agent-working`, the failure hand-over, the Docker cleanup and the count of CI fixes with
   its hand-over are steps of the workflow (the hand-over and cleanup under `failure()` and `always()`), not
