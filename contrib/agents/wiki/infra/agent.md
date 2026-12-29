@@ -23,18 +23,34 @@ question. A failed run comments its link and adds `ready-for-human`.
 
 ## A run
 
-One job on the `[self-hosted, agent]` runner, at most 180 minutes and 300 turns. Runs on the same issue or PR wait
-for each other and are never cancelled, but GitHub keeps only one waiting run per issue or PR: a third event replaces
-the second while the first still runs.
+A short `route` job on a GitHub-hosted runner picks the prompt, the branch and the session; the agent's job then runs
+on the `[self-hosted, agent]` runner, at most 180 minutes and 300 turns.
+
+An issue and the PRs that close it share one Claude session: the implementing run starts it, and every later run on
+the issue or those PRs (a review, a mention) resumes it, so a review is addressed by the session that wrote the code
+and, when it comes soon after the last run, from the prompt cache. A PR that closes no issue has a session of its own.
+Runs of one session wait for each other and are never cancelled, but GitHub keeps only one waiting run per session: a
+third event replaces the second while the first still runs.
 
 1. A token of the agent's app (`vars.AGENT_CLIENT_ID`, `secrets.AGENT_APP_PRIVATE_KEY`); commits are authored by
    `vars.AGENT_BOT_NAME` (`vars.AGENT_BOT_ID`), Claude runs on `secrets.CLAUDE_CODE_OAUTH_TOKEN`.
 2. A checkout of `master` for an issue, of the PR's branch for a PR, with full history.
 3. Dependencies as in a worktree (`task composer -- install`, `task npm -- ci`, the root `npm ci` for the commit hooks)
    and `gh stack`.
-4. The agent, in the action's auto mode: a safety review decides any command the allow list in the workflow doesn't
+4. The model, from the issue's Effort field (a PR takes its issue's):
+
+   | Effort | Model |
+   |---|---|
+   | High | Opus, high effort |
+   | Medium, or none | Opus, medium effort |
+   | Low | Sonnet, high effort |
+
+5. The session: its id is kept on the runner in `~/.local/state/agent-sessions/<issue>`, its transcript in
+   `~/.claude/projects/`. A session whose transcript is gone starts over.
+6. The agent, in the action's auto mode: a safety review decides any command the allow list in the workflow doesn't
    cover, so it can run what a task needs (Docker, Playwright, tests) without the workflow listing it (ADR 0046).
-5. Cleanup: the compose project `cojedzie-agent` is taken down with its volumes and `api/var/log` emptied.
+7. The session's id is saved, also after a failure, so the next run picks up where this one stopped.
+8. Cleanup: the compose project `cojedzie-agent` is taken down with its volumes and `api/var/log` emptied.
 
 The app has no Workflows permission, so the agent can't change `.github/workflows/`: changes there are made in an
 interactive session.
