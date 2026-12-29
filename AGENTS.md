@@ -89,6 +89,21 @@ check the branch on localhost.
 
 - **Finish with a PR**: run the tests and `task lint` for what the change touches and the finishing steps above,
   then push and open the PR (in the superpowers flow, take the PR option without asking).
+- **A PR is written for its reviewer**: the owner reads the code in the diff, but not the intent behind it. The
+  description says what the change is for and explains every important decision: what it trades off, and why it was
+  made this way rather than the obvious alternative. Write it as prose that reads naturally, not as a set of bullet
+  points or a tour of the files changed.
+- **Show what changes on screen**: a PR that changes what users see carries screenshots, or a short recording, of the
+  change. On the agent runner, take them with Playwright's image (its version and the package's must match), which
+  reaches the dev stack over the host's network, then upload each one with `agent-media-upload <file> <branch>/<name>`
+  and embed the URL it prints. Uploads are public and stay up, so capture only the app with test data, never anything
+  private.
+
+  ```bash
+  docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work \
+    mcr.microsoft.com/playwright:v1.66.1-noble \
+    npx -y playwright@1.66.1 screenshot --full-page http://cojedzie.localhost/<page> <file>.png
+  ```
 - **Small PRs, stacked**: a change over ~1000 lines (`git diff --stat origin/master...HEAD`) becomes a stack of PRs of
   500–800 lines, one aspect each, cut at commit boundaries, managed with `gh stack` (always `--remote origin`: the
   repo has two remotes). The bottom PR targets `master`; a PR's base is never another feature branch outside a stack.
