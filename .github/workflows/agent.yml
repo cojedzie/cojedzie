@@ -52,6 +52,7 @@ jobs:
       prompt: ${{ steps.route.outputs.prompt }}
       ref: ${{ steps.route.outputs.ref }}
       session: ${{ steps.route.outputs.session }}
+      own-pr: ${{ steps.route.outputs.own-pr }}
     steps:
       # A PR's trigger works on the PR's branch, an issue's on master. A fork's branch isn't in this repository: the
       # action skips forks' PRs anyway, so their runs check out master and end there.
@@ -96,12 +97,15 @@ jobs:
               --jq '"\(.isCrossRepository) \(.headRefName) \(.closingIssuesReferences | map(.number) | min // "")"')
             if [[ "$cross" == false ]]; then ref=$head; fi
             if [[ -n "$closes" ]]; then session=$closes; fi
+            author=$(gh api "repos/$GH_REPO/pulls/$NUMBER" --jq .user.login)
+            if [[ "$author" == "$BOT" ]]; then own_pr=true; fi
           fi
           {
             echo "number=$NUMBER"
             echo "prompt=$prompt"
             echo "ref=$ref"
             echo "session=$session"
+            echo "own-pr=${own_pr:-false}"
           } >> "$GITHUB_OUTPUT"
           echo "Prompt $prompt on $ref, session of #$session"
 
@@ -266,6 +270,10 @@ jobs:
           github_token: ${{ steps.token.outputs.token }}
           bot_id: ${{ vars.AGENT_BOT_ID }}
           bot_name: ${{ vars.AGENT_BOT_NAME }}
+          # The action can't confirm a bot's write access, so it takes the agent's own PRs for untrusted ones and denies
+          # every command that runs code from the checkout (node, npm, docker, task...). The agent wrote that code, so
+          # its own PRs aren't restricted; anyone else's PR stays restricted unless its author has write access.
+          restrict_untrusted_prs: ${{ needs.route.outputs.own-pr != 'true' }}
           # The bot's pushes start the CI runs the CI trigger follows, so only those runs let the bot through. A set
           # allowed_bots turns the action's auto mode default off, hence the explicit --permission-mode (ADR 0047).
           allowed_bots: ${{ github.event_name == 'workflow_run' && vars.AGENT_BOT_NAME || '' }}
