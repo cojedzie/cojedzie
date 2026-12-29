@@ -29,7 +29,8 @@ Every entity implements `Entity` (which extends `Dto\Referable`) and gets `Provi
 
 A **slug** stands in for the id in the frontend's URLs (`/trojmiasto/timetable/piotrkowska-02`): ASCII,
 lowercase, words separated by dashes, Polish letters transliterated (`Łostowice` → `lostowice`). Stops have one
-(`stop.slug`, `Stop.slug`), made of the name and the variant, or the name alone without a variant.
+(`stop.slug`, `Stop.slug`), made of the name and the variant, or the name alone without a variant, and lines
+(`line.slug`, `Line.slug`), made of the symbol (`8`, `n1`).
 
 - `Service\Slugger::slug(...$parts)` makes it (Symfony's `AsciiSlugger` with the fixed locale `pl`, lowercased), and
   `unique($bases)` settles clashes: of the ids sharing a base slug, the first in natural order of ids (`999` before
@@ -45,7 +46,7 @@ lowercase, words separated by dashes, Polish letters transliterated (`Łostowice
   gets them, every row of that base takes a suffix (`lines-2`). Stops can't be `lines`, as stop pages
   (`/:provider/timetable/:stop`) share the URL level with the line pages (`/:provider/timetable/lines/:line`), see
   ADR 0045.
-- The column is nullable: a stop gets its slug in the transaction that imports it, and one written by an import on an
+- The column is nullable: a stop or line gets its slug in the transaction that imports it, and one written by an import on an
   older image has none until the next import. Clients fall back to the id when `slug` is null or missing (older nodes).
 - A slug changes when its stop is renamed or a clash appears or goes, so it is not a stable key: the API keys by id.
 
@@ -66,7 +67,7 @@ and `TripStopEntity` also carries `arrival`/`departure`.
 | Entity | DTO | Notes |
 |---|---|---|
 | `OperatorEntity` | `Operator` | |
-| `LineEntity` | `Line` | `operator`, `tracks` |
+| `LineEntity` | `Line` | `operator`, `tracks`; `slug` (see [Slugs](#slugs)) |
 | `TrackEntity` | `Track` | `stops` (flattened from `stopsInTrack[].stop`), `line`, `origin` (= `origin.stop`, column `track.origin_id`), `destination` (= `final.stop`, column `track.final_id`); both are stored, set from the first and last of `stopsInTrack` by `setStopsInTrack()` or by the importer, so listing tracks loads no stops in track, `kind` (`TrackKind`: `main`, `side`, `non-passenger`; column `track.kind`, default `side`, ADR 0031) |
 | `StopEntity` | `Stop` | lat/lon → `Location`; `slug` (see [Slugs](#slugs)); `destinations` only filled by an embed |
 | `TripEntity` | `Trip` | `timetable` (from `stops`), `track`, `serviceDay` (from `service_date`, Y-m-d in the provider's zone) |

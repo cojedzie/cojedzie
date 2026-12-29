@@ -49,6 +49,13 @@ class Line implements Fillable, ReferableDto, Dto
     private string $symbol;
 
     /**
+     * What URLs name the line by, unique within its provider: its symbol ("n1"); the line details look a line up by
+     * it. Null for a line not imported since slugs exist, and missing from older nodes.
+     */
+    #[OA\Property(example: 'n1')]
+    private ?string $slug = null;
+
+    /**
      * Line type tram, bus or whatever.
      */
     #[OA\Property(
@@ -104,6 +111,16 @@ class Line implements Fillable, ReferableDto, Dto
     public function setSymbol(string $symbol): void
     {
         $this->symbol = $symbol;
+    }
+
+    public function getSlug(): ?string
+    {
+        return $this->slug;
+    }
+
+    public function setSlug(?string $slug): void
+    {
+        $this->slug = $slug;
     }
 
     public function getType(): string

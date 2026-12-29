@@ -21,6 +21,7 @@ declare(strict_types=1);
 
 namespace App\Tests\ZtmGdansk\DataImporter;
 
+use App\DataImport\TableSlugs;
 use App\DataImport\TableUpserter;
 use App\Dto\Line;
 use App\Event\DataUpdateEvent;
@@ -61,8 +62,29 @@ final class ZtmGdanskLineDataImporterTest extends ImporterTestCase
                 'type'        => Line::TYPE_BUS,
                 'night'       => 0,
                 'fast'        => 0,
+                'slug'        => '6',
             ],
         ], $this->lines());
+    }
+
+    public function testSlugIsTheSymbolInLowercase(): void
+    {
+        $this->import($this->newImport(), [$this->route(1, 'N1', 1), $this->route(2, 'A', 1)]);
+
+        $this->assertSame(
+            [['trojmiasto::1', 'n1'], ['trojmiasto::2', 'a']],
+            $this->connection->fetchAllNumeric('SELECT id, slug FROM line ORDER BY id'),
+        );
+    }
+
+    public function testLinesOfTheSameSymbolAreToldApartInIdOrder(): void
+    {
+        $this->import($this->newImport(), [$this->route(20, '8', 1), $this->route(3, '8', 1)]);
+
+        $this->assertSame(
+            [['trojmiasto::20', '8-2'], ['trojmiasto::3', '8']],
+            $this->connection->fetchAllNumeric('SELECT id, slug FROM line ORDER BY id'),
+        );
     }
 
     public function testLineOfUnknownOperatorIsSkipped(): void
@@ -153,6 +175,7 @@ final class ZtmGdanskLineDataImporterTest extends ImporterTestCase
         new ZtmGdanskLineDataImporter(
             $this->connection,
             new TableUpserter($this->connection),
+            new TableSlugs($this->connection),
             $streamer,
             new IdUtils(),
             $this->config(),
@@ -171,6 +194,17 @@ final class ZtmGdanskLineDataImporterTest extends ImporterTestCase
 
     private function lines(): array
     {
-        return $this->rows('line', 'id', 'provider_id', 'import_id', 'operator_id', 'symbol', 'type', 'night', 'fast');
+        return $this->rows(
+            'line',
+            'id',
+            'provider_id',
+            'import_id',
+            'operator_id',
+            'symbol',
+            'type',
+            'night',
+            'fast',
+            'slug',
+        );
     }
 }

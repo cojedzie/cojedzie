@@ -22,7 +22,9 @@ namespace App\Provider\Database;
 
 use App\Dto\Line;
 use App\Entity\LineEntity;
+use App\Filter\Handler\Database\SlugOrIdDatabaseHandler;
 use App\Filter\Requirement\Requirement;
+use App\Filter\Requirement\SlugOrIdConstraint;
 use App\Provider\LineRepository;
 use Ds\Seq;
 
@@ -46,6 +48,14 @@ class GenericLineRepository extends DatabaseRepository implements LineRepository
             'alias'  => 'line',
             'entity' => LineEntity::class,
             'type'   => Line::class,
+        ]);
+    }
+
+    #[\Override]
+    protected static function getHandlers()
+    {
+        return array_merge(parent::getHandlers(), [
+            SlugOrIdConstraint::class => SlugOrIdDatabaseHandler::class,
         ]);
     }
 }

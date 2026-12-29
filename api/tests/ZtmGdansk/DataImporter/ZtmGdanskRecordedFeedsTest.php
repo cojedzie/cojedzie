@@ -68,6 +68,7 @@ final class ZtmGdanskRecordedFeedsTest extends ImporterTestCase
         $this->assertSame(0, $this->rowCount('stop', 'slug IS NULL'));
         // every route of the day belongs to a known operator
         $this->assertSame(183, $this->rowCount('line'));
+        $this->assertSame(0, $this->rowCount('line', 'slug IS NULL'));
         $this->assertSame(
             [Line::TYPE_BUS, Line::TYPE_TRAM, Line::TYPE_TROLLEYBUS],
             $this->connection->fetchFirstColumn('SELECT DISTINCT type FROM line ORDER BY type'),
@@ -123,6 +124,7 @@ final class ZtmGdanskRecordedFeedsTest extends ImporterTestCase
             new ZtmGdanskLineDataImporter(
                 $this->connection,
                 $upserter,
+                new TableSlugs($this->connection),
                 $streamer,
                 $ids,
                 $this->config(),

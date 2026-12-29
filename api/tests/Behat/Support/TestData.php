@@ -103,6 +103,7 @@ final class TestData
         $line->fill([
             'id'       => $this->ids->generate(TestProvider::IDENTIFIER, $symbol),
             'symbol'   => $symbol,
+            'slug'     => $this->slugger->slug($symbol),
             'type'     => $type,
             'night'    => $night,
             'operator' => $this->operator(),

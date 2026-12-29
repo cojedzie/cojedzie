@@ -21,6 +21,7 @@
 namespace App\Provider\ZtmGdansk\DataImporter;
 
 use App\DataImport\ProgressReporterInterface;
+use App\DataImport\TableSlugs;
 use App\DataImport\TableUpserter;
 use App\Dto\Line as LineModel;
 use App\Event\DataUpdateEvent;
@@ -43,6 +44,7 @@ class ZtmGdanskLineDataImporter extends AbstractDataImporter
     public function __construct(
         private readonly Connection $connection,
         private readonly TableUpserter $upserter,
+        private readonly TableSlugs $slugs,
         private readonly JsonStreamer $jsonStreamer,
         private readonly IdUtils $idUtils,
         private readonly ZtmGdanskConfig $config,
@@ -53,12 +55,19 @@ class ZtmGdanskLineDataImporter extends AbstractDataImporter
     #[\Override]
     public function import(ProgressReporterInterface $reporter, DataUpdateEvent $event): void
     {
-        $count = $this->connection->transactional(fn () => $this->upserter->upsert(
-            table: 'line',
-            rows: $this->getLinesFromZtmApi($reporter),
-            providerId: ZtmGdanskProvider::IDENTIFIER,
-            import: $event->import,
-        ));
+        $count = $this->connection->transactional(function () use ($reporter, $event) {
+            $count = $this->upserter->upsert(
+                table: 'line',
+                rows: $this->getLinesFromZtmApi($reporter),
+                providerId: ZtmGdanskProvider::IDENTIFIER,
+                import: $event->import,
+            );
+
+            // a line's slug is its symbol, "n1"
+            $this->slugs->update('line', ZtmGdanskProvider::IDENTIFIER, 'symbol');
+
+            return $count;
+        });
 
         $days = $this->config->scheduleDays;
         $reporter->progress($days, max: $days, comment: sprintf('OK, %d lines', $count), finished: true);

@@ -53,7 +53,7 @@ resources (`?embed=destinations`), `include` adds fields computed on request (`?
 | Binding | Request syntax → requirement |
 |---|---|
 | `IdConstraintParameterBinding(parameter: 'id', from: ['query'], isMultiple)` | `?id=1` (or `?id=1,2` when `isMultiple`) → `IdConstraint`. `from: ['attributes']` reads a route placeholder. |
-| `SlugOrIdParameterBinding(parameter)` | A route placeholder → `SlugOrIdConstraint`. Used by the stop details (`/stops/{stop}`, version 1.3); the other stop endpoints take ids, which clients get from the details. |
+| `SlugOrIdParameterBinding(parameter)` | A route placeholder → `SlugOrIdConstraint`. Used by the stop details (`/stops/{stop}`, version 1.3) and the line details (`/lines/{line}`, version 1.1); the other stop endpoints take ids, which clients get from the details. |
 | `FieldFilterParameterBinding(parameter, field, defaultOperator, operators, documentation, options)` | `?name=foo` uses `defaultOperator`; `?name:begins=foo` picks an operator by suffix. Suffix sets: `EQUALITY_OPERATORS` (`eq`, `not`), `SET_OPERATORS` (`in`, `not-in`), `STRING_OPERATORS` (+ `contains`, `begins`, `ends`), `ORDINAL_OPERATORS` (+ `le`, `leq`, `ge`, `geq`), `DEFAULT_OPERATORS` (ordinal + string). |
 | `RelatedFilterParameterBinding(resource: Stop::class, parameter, relationship, from)` | `?stop=1,2` → `RelatedFilter([Stop::reference('1'), ...])`. With `['attributes', 'query']` the route placeholder and the query merge (`/tracks/a/stops?track=B` also adds B's stops; `/stops/a/timetable?stop=b` → both). |
 | `LimitParameterBinding(defaultLimit: 20, maxLimit: 100)` | `?limit=&offset=` → a `LimitConstraint`, limit clamped to `[0, maxLimit]`. The timetable uses `(1000, 1000)`. |
