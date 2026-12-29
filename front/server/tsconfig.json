@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "lib": ["es2015", "es2016.array.include", "es2017.object"],
+    "lib": ["esnext", "dom"],
     "sourceMap": true,
     "esModuleInterop": true,
     "target": "es6",
@@ -9,7 +9,8 @@
     "strict": false,
     "rootDir": "../",
     "outDir": "../build/",
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "paths": { "@/*": ["../src/*"] }
   },
   "files": ["./server.ts"],
   "include": ["./**/*.ts"]

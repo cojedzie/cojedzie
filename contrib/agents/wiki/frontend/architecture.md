@@ -21,6 +21,21 @@ syntax: optional parts are braces (`{/:provider}/manifest.json`), wildcards are 
 
 Runtime config reaches components via `composables/useAppConfig`.
 
+Search engines: `/:provider/sitemap.xml` (`server/sitemap.ts`, class `Sitemaps`) lists the pages of a provider that a
+crawler should know. The API knows nothing of the frontend's routes, so the server builds it: a sitemap is the paths
+that its `SitemapSource`s list one after another (`timetableSearch`, `stops`, `lines`; a new kind of pages, such as
+vehicles, is a new source passed to `Sitemaps`). The sources read the API with the app's own typed client
+(`StaticClient`, built by `server/api.ts` without load balancing); the compiled server reaches the `@/` imports of
+`src` through `server/aliases.ts` (`module-alias`) and `paths` of `server/tsconfig.json`, which is why axios, lodash
+and `module-alias` are runtime dependencies. On start and then every `COJEDZIE_SITEMAP_INTERVAL` seconds (6 hours)
+the paths are fetched in the background, never on a request, and written a line each to `COJEDZIE_SITEMAP_DIR` (the
+system temp directory by default), replacing a provider's file only when complete. A request streams the file through
+the `sitemap` package's `SitemapStream` (XML, escaping) with the request's origin, so memory stays flat. Until the
+first build finishes a missing sitemap is a 503, after it a 404. Entities without a slug are left out (their id URL
+only redirects). `/robots.txt` allows everything and points to
+the sitemap of each provider, with the address of the request (the forwarded proto and host headers) or
+`COJEDZIE_PUBLIC_URL`.
+
 Sentry: the browser (`src/sentry.ts`, project `frontend-vue`) is configured from `SENTRY_DSN` and friends passed
 through that runtime config; the Express server reports to its own project (`frontend-server`) from
 `SENTRY_SERVER_DSN`. `server/instrument.ts` initialises it and must stay the first import of `server.ts`, so Sentry
