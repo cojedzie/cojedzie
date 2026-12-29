@@ -18,12 +18,16 @@
  */
 
 import "./instrument";
+import "./aliases";
 import * as Sentry from "@sentry/node";
 import express, { Express, Request, Response } from "express";
 import path from "path";
 import fs from "fs";
 import type { SentryConfig } from "../src/composables/useAppConfig";
 import { matchesUA } from "browserslist-useragent";
+import os from "os";
+import { createApiClient } from "./api";
+import { buildRobots, fetchProviderIds, Sitemaps } from "./sitemap";
 
 // set by image builds from git describe
 const version = process.env.COJEDZIE_VERSION || "dev";
@@ -44,6 +48,35 @@ const assets_manifest = dev
     : JSON.parse(fs.readFileSync(path.join(__dirname, "../public/.vite/manifest.json")).toString("utf-8"));
 
 const provider_manifests = {};
+
+// the sitemaps are built in the background (once started and then every COJEDZIE_SITEMAP_INTERVAL seconds, 6 hours by
+// default) and kept in the directory, never on a request
+const apiClient = createApiClient(api);
+const sitemaps = new Sitemaps(
+    apiClient,
+    process.env.COJEDZIE_SITEMAP_DIR || path.join(os.tmpdir(), "cojedzie-sitemaps"),
+);
+const sitemapInterval = (parseInt(process.env.COJEDZIE_SITEMAP_INTERVAL) || 6 * 60 * 60) * 1000;
+
+const refreshSitemaps = (): Promise<void> =>
+    sitemaps.refresh().catch(error => {
+        console.error(`Problem with building sitemaps: ${error.message}`);
+        Sentry.captureException(error);
+        // the API may be not up yet
+        setTimeout(refreshSitemaps, 60 * 1000).unref();
+    });
+
+/** The address the app is reached on, as the crawler sees it (for robots.txt): a proxy passes it in the forwarded headers */
+function publicOrigin(req: Request): string {
+    if (process.env.COJEDZIE_PUBLIC_URL) {
+        return process.env.COJEDZIE_PUBLIC_URL.replace(/\/+$/, "");
+    }
+
+    const proto = (req.header("X-Forwarded-Proto") || req.protocol).split(",")[0].trim();
+    const host = (req.header("X-Forwarded-Host") || req.header("Host")).split(",")[0].trim();
+
+    return `${proto}://${host}`;
+}
 
 type SentryBrowserSettings = {
     browsers?: string[];
@@ -218,6 +251,37 @@ async function createServer(): Promise<Express> {
 
     server.get("{/:provider}/manifest.json", getWebManifestAction);
 
+    server.get("/robots.txt", async (req, res) => {
+        try {
+            res.type("text/plain").send(buildRobots(publicOrigin(req), await fetchProviderIds(apiClient)));
+        } catch (error) {
+            console.error(`Problem with generating robots.txt: ${error.message}`);
+            res.type("text/plain").send(buildRobots(publicOrigin(req), []));
+        }
+    });
+
+    server.get("/:provider/sitemap.xml", (req, res) => {
+        // built in the background, see Sitemaps
+        const sitemap = sitemaps.open(req.params.provider, publicOrigin(req));
+
+        if (sitemap === null) {
+            if (!sitemaps.ready) {
+                res.status(503).set("Retry-After", "300").type("text/plain").send("The sitemap is being built");
+            } else {
+                res.status(404).type("text/plain").send("Unknown provider");
+            }
+
+            return;
+        }
+
+        res.type("application/xml").set("Cache-Control", "public, max-age=3600");
+        sitemap.on("error", error => {
+            console.error(`Problem with serving sitemap for ${req.params.provider}: ${error.message}`);
+            res.destroy(error);
+        });
+        sitemap.pipe(res);
+    });
+
     if (dev) {
         const { createServer: createViteServer } = require("vite");
 
@@ -252,6 +316,9 @@ createServer().then(server => {
     server.listen(port, host, () => {
         console.info(`Server started at ${host}:${port}`);
     });
+
+    void refreshSitemaps();
+    setInterval(refreshSitemaps, sitemapInterval).unref();
 
     process.on("SIGINT", function () {
         console.info("Terminating server...");
