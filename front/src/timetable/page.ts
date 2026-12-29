@@ -151,3 +151,43 @@ function parseDate(value: unknown): Temporal.PlainDate | undefined {
         return undefined;
     }
 }
+
+/**
+ * The canonical path of a timetable page: the stop's (`/:provider/timetable/piotrkowska-02`), the line's
+ * (`.../lines/8`), or the line at the stop (`.../piotrkowska-02/lines/8`), named by their current slugs and without the
+ * day or track the page was opened on. The search is the provider's `/timetable`.
+ */
+export function canonicalTimetablePath(
+    provider: string,
+    stop?: Pick<Stop, "id" | "slug"> | null,
+    line?: Pick<Line, "id" | "slug"> | null,
+): string {
+    const base = `/${encodeURIComponent(provider)}/timetable`;
+    const segment = (param: string) => encodeURIComponent(param);
+
+    if (stop) {
+        return line
+            ? `${base}/${segment(stopParam(stop))}/lines/${segment(lineParam(line))}`
+            : `${base}/${segment(stopParam(stop))}`;
+    }
+
+    return line ? `${base}/lines/${segment(lineParam(line))}` : base;
+}
+
+/** The document title of a timetable page, naming the stop and/or the line it is about */
+export function timetableTitle(
+    stop?: Pick<Stop, "name" | "variant"> | null,
+    line?: Pick<Line, "symbol"> | null,
+): string {
+    const name = stop ? (stop.variant ? `${stop.name} ${stop.variant}` : stop.name) : null;
+
+    if (name && line) {
+        return `Rozkład jazdy linii ${line.symbol} na przystanku ${name} – Co Jedzie?`;
+    }
+
+    if (name) {
+        return `Rozkład jazdy na przystanku ${name} – Co Jedzie?`;
+    }
+
+    return line ? `Rozkład jazdy linii ${line.symbol} – Co Jedzie?` : "Rozkłady jazdy – Co Jedzie?";
+}
