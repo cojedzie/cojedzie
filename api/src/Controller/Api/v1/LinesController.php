@@ -29,10 +29,11 @@ use App\Filter\Binding\Http\LimitParameterBinding;
 use App\Filter\Binding\Http\ParameterBinding;
 use App\Filter\Binding\Http\ParameterBindingGroup;
 use App\Filter\Binding\Http\ParameterBindingProvider;
+use App\Filter\Binding\Http\SlugOrIdParameterBinding;
 use App\Filter\Requirement\FieldFilter;
 use App\Filter\Requirement\FieldFilterOperator;
-use App\Filter\Requirement\IdConstraint;
 use App\Filter\Requirement\Requirement;
+use App\Filter\Requirement\SlugOrIdConstraint;
 use App\Provider\LineRepository;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
@@ -74,9 +75,9 @@ class LinesController extends Controller
     }
 
     /**
-     * Get information about specific line.
+     * Get information about specific line, named by its slug or its id.
      */
-    #[Route(path: '/{line}', name: 'details', methods: ['GET'], options: ['version' => '1.0'])]
+    #[Route(path: '/{line}', name: 'details', methods: ['GET'], options: ['version' => '1.1'])]
     #[OA\Response(
         response: 200,
         description: 'Line details.',
@@ -88,10 +89,10 @@ class LinesController extends Controller
     #[OA\Response(response: 404, description: 'Line not found.')]
     public function one(
         LineRepository $lineRepository,
-        #[IdConstraintParameterBinding(parameter: 'line', from: ['attributes'])]
-        IdConstraint $id
+        #[SlugOrIdParameterBinding(parameter: 'line')]
+        SlugOrIdConstraint $named,
     ): Response {
-        $line = $lineRepository->first($id);
+        $line = $lineRepository->first($named);
 
         if ($line === null) {
             throw new NotFoundHttpException('Line not found.');

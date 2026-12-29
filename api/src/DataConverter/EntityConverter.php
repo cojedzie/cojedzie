@@ -70,6 +70,7 @@ final class EntityConverter implements Converter, RecursiveConverter, CacheableC
             $entity instanceof LineEntity => $result->fill([
                 'id'       => $this->id->of($entity),
                 'symbol'   => $entity->getSymbol(),
+                'slug'     => $entity->getSlug(),
                 'type'     => $entity->getType(),
                 'operator' => $convert($entity->getOperator()),
                 'night'    => $entity->isNight(),

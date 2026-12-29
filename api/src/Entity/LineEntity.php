@@ -28,6 +28,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
 #[ORM\Table('line')]
+#[ORM\UniqueConstraint(name: 'line_provider_slug_idx', columns: ['provider_id', 'slug'])]
 class LineEntity implements Fillable, Entity
 {
     use FillTrait, ReferableEntityTrait, ProviderReferenceTrait, ImportedTrait;
@@ -37,6 +38,13 @@ class LineEntity implements Fillable, Entity
      */
     #[ORM\Column(type: 'string', length: 16)]
     private string $symbol;
+
+    /**
+     * What URLs name the line by, unique within its provider: its symbol, "n1". Set by the importers through
+     * `DataImport\TableSlugs`; null only until then.
+     */
+    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    private ?string $slug = null;
 
     /**
      * Line type tram, bus or whatever.
@@ -78,6 +86,16 @@ class LineEntity implements Fillable, Entity
     public function setSymbol(string $symbol): void
     {
         $this->symbol = $symbol;
+    }
+
+    public function getSlug(): ?string
+    {
+        return $this->slug;
+    }
+
+    public function setSlug(?string $slug): void
+    {
+        $this->slug = $slug;
     }
 
     public function getType(): string

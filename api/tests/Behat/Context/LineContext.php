@@ -94,6 +94,18 @@ final readonly class LineContext implements Context
         );
     }
 
+    #[Then('I should see line :symbol with the slug :slug')]
+    public function iShouldSeeLineWithTheSlug(string $symbol, string $slug): void
+    {
+        $line = $this->response();
+
+        Assert::assertSame(
+            ['symbol' => $symbol, 'slug' => $slug],
+            ['symbol' => $line['symbol'] ?? null, 'slug' => $line['slug'] ?? null],
+            self::describe($line),
+        );
+    }
+
     private function list(array $query): void
     {
         $this->client->get(sprintf('/api/v1/%s/lines', TestProvider::IDENTIFIER), $query);
