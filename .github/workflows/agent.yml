@@ -19,7 +19,8 @@ permissions:
   contents: read
 
 jobs:
-  agent:
+  # Works out what the agent's job needs before it starts: the concurrency group of a job can't come from its own steps.
+  route:
     # Never the bot itself; the action also refuses anyone without write access, and every bot. On the bot's own PRs a
     # review comment is part of a review (even a lone reply is submitted as one), so the review trigger covers it.
     if: >-
@@ -33,15 +34,64 @@ jobs:
           && github.event.pull_request.user.login != vars.AGENT_BOT_NAME
           && contains(github.event.comment.body, '@cojedzie-agent'))
       )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: read
+      pull-requests: read
+    outputs:
+      prompt: ${{ steps.route.outputs.prompt }}
+      ref: ${{ steps.route.outputs.ref }}
+      session: ${{ steps.route.outputs.session }}
+    steps:
+      # A PR's trigger works on the PR's branch, an issue's on master. A fork's branch isn't in this repository: the
+      # action skips forks' PRs anyway, so their runs check out master and end there.
+      #
+      # An issue and the PRs that close it share one session, resumed by every run on them, so a review is addressed
+      # by the session that wrote the code. A PR that closes no issue has its own.
+      - name: Choose the prompt, the branch and the session
+        id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          EVENT: ${{ github.event_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          ON_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
+        run: |
+          ref=$DEFAULT_BRANCH
+          case "$EVENT" in
+            issues) prompt=implement ;;
+            pull_request_review) prompt=review ;;
+            *) prompt=mention ;;
+          esac
+          session=$NUMBER
+          if [[ "$ON_PR" == true ]]; then
+            read -r cross head closes < <(gh pr view "$NUMBER" \
+              --json isCrossRepository,headRefName,closingIssuesReferences \
+              --jq '"\(.isCrossRepository) \(.headRefName) \(.closingIssuesReferences | map(.number) | min // "")"')
+            if [[ "$cross" == false ]]; then ref=$head; fi
+            if [[ -n "$closes" ]]; then session=$closes; fi
+          fi
+          {
+            echo "prompt=$prompt"
+            echo "ref=$ref"
+            echo "session=$session"
+          } >> "$GITHUB_OUTPUT"
+          echo "Prompt $prompt on $ref, session of #$session"
+
+  agent:
+    needs: route
     runs-on: [self-hosted, agent]
     timeout-minutes: 180
-    # one run per issue or PR at a time, queued and never cancelled
+    # One run per session at a time, queued and never cancelled: two runs resuming one session would split it.
     concurrency:
-      group: agent-${{ github.event.issue.number || github.event.pull_request.number }}
+      group: agent-${{ needs.route.outputs.session }}
       cancel-in-progress: false
     env:
       COMPOSE_PROJECT_NAME: cojedzie-agent
       NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      SESSION: ${{ needs.route.outputs.session }}
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Get a token of the agent's app
@@ -51,34 +101,6 @@ jobs:
           client-id: ${{ vars.AGENT_CLIENT_ID }}
           private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
 
-      # A PR's trigger works on the PR's branch, an issue's on master. A fork's branch isn't in this repository: the
-      # action skips forks' PRs anyway, so their runs check out master and end there.
-      - name: Choose the prompt and the branch
-        id: trigger
-        env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
-          EVENT: ${{ github.event_name }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          ON_PR: ${{ github.event.issue.pull_request != null }}
-        run: |
-          ref=$DEFAULT_BRANCH
-          case "$EVENT" in
-            issues) prompt=implement ;;
-            pull_request_review) prompt=review ;;
-            *) prompt=mention ;;
-          esac
-          if [[ -n "$HEAD_REF" && "$HEAD_REPO" == "$GH_REPO" ]]; then
-            ref=$HEAD_REF
-          elif [[ "$EVENT" == issue_comment && "$ON_PR" == true ]]; then
-            read -r cross head < <(gh pr view "$NUMBER" --json isCrossRepository,headRefName --jq '"\(.isCrossRepository) \(.headRefName)"')
-            [[ "$cross" == false ]] && ref=$head
-          fi
-          echo "prompt=$prompt" >> "$GITHUB_OUTPUT"
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          echo "Prompt $prompt on $ref"
-
       - name: Claim it
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
@@ -86,7 +108,7 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          ref: ${{ steps.trigger.outputs.ref }}
+          ref: ${{ needs.route.outputs.ref }}
           fetch-depth: 0
           token: ${{ steps.token.outputs.token }}
 
@@ -103,8 +125,8 @@ jobs:
       - name: Write the prompt
         id: prompt
         env:
-          PROMPT: contrib/agents/prompts/${{ steps.trigger.outputs.prompt }}.md
-          BRANCH: ${{ steps.trigger.outputs.ref }}
+          PROMPT: contrib/agents/prompts/${{ needs.route.outputs.prompt }}.md
+          BRANCH: ${{ needs.route.outputs.ref }}
           COMMENT_URL: ${{ github.event.comment.html_url }}
           REVIEW_URL: ${{ github.event.review.html_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -117,9 +139,53 @@ jobs:
             echo 'AGENT_PROMPT_END'
           } >> "$GITHUB_OUTPUT"
 
+      # The issue's Effort field picks the model, Medium when it has none: High and Medium go to Opus at that effort,
+      # Low to Sonnet at high effort. A PR takes the Effort of the issue it closes.
+      - name: Choose the model
+        id: model
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        # the query's variables are GraphQL's, hence the single quotes
+        run: |
+          # shellcheck disable=SC2016
+          effort=$(gh api graphql -F number="$SESSION" -f repo="${GH_REPO#*/}" -f owner="${GH_REPO%%/*}" -f query='
+            query($owner: String!, $repo: String!, $number: Int!) {
+              repository(owner: $owner, name: $repo) {
+                issue(number: $number) {
+                  issueFieldValues(first: 20) {
+                    nodes { ... on IssueFieldSingleSelectValue { name field { ... on IssueFieldSingleSelect { name } } } }
+                  }
+                }
+              }
+            }' --jq '.data.repository.issue.issueFieldValues.nodes[] | select(.field.name? == "Effort") | .name' \
+            2>/dev/null) || effort=""
+          case "${effort:-Medium}" in
+            High) model=opus level=high ;;
+            Low) model=sonnet level=high ;;
+            *) model=opus level=medium ;;
+          esac
+          echo "model=$model" >> "$GITHUB_OUTPUT"
+          echo "effort=$level" >> "$GITHUB_OUTPUT"
+          echo "Effort ${effort:-unset}: $model at $level effort"
+
+      # The session's id is kept on the runner, next to its transcript in ~/.claude; a session whose transcript is gone
+      # starts over.
+      - name: Find the session
+        id: session
+        run: |
+          file=$HOME/.local/state/agent-sessions/$SESSION
+          id=$(cat "$file" 2>/dev/null || true)
+          if [[ -n "$id" ]] && find "$HOME/.claude/projects" -name "$id.jsonl" -print -quit 2>/dev/null | grep -q .; then
+            echo "args=--resume $id" >> "$GITHUB_OUTPUT"
+            echo "Resuming $id"
+          else
+            echo "A new session"
+          fi
+
       # Auto mode (the action's default): a safety review decides any command the allow list doesn't cover; the list
       # only spares the common ones the review.
       - name: Run the agent
+        id: agent
         uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
@@ -130,8 +196,20 @@ jobs:
           bot_name: ${{ vars.AGENT_BOT_NAME }}
           prompt: ${{ steps.prompt.outputs.prompt }}
           claude_args: >-
+            --model ${{ steps.model.outputs.model }}
+            --effort ${{ steps.model.outputs.effort }}
             --max-turns 300
             --allowedTools "Bash(git:*),Bash(gh:*),Bash(task:*),Bash(docker compose:*),Bash(docker run:*),Bash(agent-media-upload:*)"
+            ${{ steps.session.outputs.args }}
+
+      # also after a failure, so the next run picks up where this one stopped
+      - name: Remember the session
+        if: always() && steps.agent.outputs.session_id
+        env:
+          ID: ${{ steps.agent.outputs.session_id }}
+        run: |
+          mkdir -p "$HOME/.local/state/agent-sessions"
+          echo "$ID" > "$HOME/.local/state/agent-sessions/$SESSION"
 
       - name: Hand over to a human
         if: failure() && steps.token.outputs.token
