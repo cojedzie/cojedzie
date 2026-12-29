@@ -34,7 +34,9 @@ the `sitemap` package's `SitemapStream` (XML, escaping) with the request's origi
 first build finishes a missing sitemap is a 503, after it a 404. Entities without a slug are left out (their id URL
 only redirects). `/robots.txt` allows everything and points to
 the sitemap of each provider, with the address of the request (the forwarded proto and host headers) or
-`COJEDZIE_PUBLIC_URL`.
+`COJEDZIE_PUBLIC_URL`. The app is rendered in the browser, so the timetable pages declare
+their own `<link rel="canonical">` (the slug URL without `?date=` and `?track=`, a stop limited to several lines is the
+stop's) and title through `composables/useDocumentHead`, set by `TimetablePage` once the stop and line are loaded.
 
 Sentry: the browser (`src/sentry.ts`, project `frontend-vue`) is configured from `SENTRY_DSN` and friends passed
 through that runtime config; the Express server reports to its own project (`frontend-server`) from

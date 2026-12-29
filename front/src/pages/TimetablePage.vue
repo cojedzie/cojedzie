@@ -82,9 +82,18 @@ import {
     type StopWithDestinations,
     type Track,
 } from "@/model";
-import { lineParams, linesOfStop, stopLinesRoute, timetableLinesFromParams, toggleLine } from "@/timetable";
+import {
+    canonicalTimetablePath,
+    lineParams,
+    linesOfStop,
+    timetableTitle,
+    stopLinesRoute,
+    timetableLinesFromParams,
+    toggleLine,
+} from "@/timetable";
 import { BREADCRUMB_HOLD_MS, useBreadcrumbs } from "@/composables/useBreadcrumbs";
 import { useHeightWhileBusy } from "@/composables/useHeightWhileBusy";
+import { useDocumentHead } from "@/composables/useDocumentHead";
 import { useHeld } from "@/composables/useHeld";
 import { useSelectionStore } from "@/stores/selection";
 import LineSymbol from "@/components/line/LineSymbol.vue";
@@ -131,6 +140,23 @@ const headingStop = useHeld(
     () => (stop.value && isStopParam(stop.value, route.params.stop) ? stop.value : null),
     BREADCRUMB_HOLD_MS,
 );
+
+// search engines index the page once, by its slug URL: the canonical link and the title follow the stop and line the
+// route names, once they are loaded (the slug is not known before)
+useDocumentHead(() => {
+    const stopOpened = route.params.stop !== undefined;
+    const lineOpened = route.params.line !== undefined;
+    const openStop = stopOpened && stop.value && isStopParam(stop.value, route.params.stop) ? stop.value : null;
+    const openLine = lineOpened && line.value && isLineParam(line.value, route.params.line) ? line.value : null;
+    const loaded = (!stopOpened || openStop) && (!lineOpened || openLine);
+
+    return {
+        title: timetableTitle(openStop, openLine),
+        canonical: loaded
+            ? window.location.origin + canonicalTimetablePath(route.params.provider as string, openStop, openLine)
+            : null,
+    };
+});
 
 // the line picker lists the open stop's lines once they are loaded, and switches between them on the same day
 const stopLines = computed(() =>

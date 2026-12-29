@@ -21,6 +21,7 @@ import { describe, expect, it } from "vitest";
 import { Temporal } from "@/time";
 import {
     canonicalLineParams,
+    canonicalTimetablePath,
     canonicalStopParams,
     lineIds,
     lineParams,
@@ -28,6 +29,7 @@ import {
     timetableDateFromQuery,
     timetableDateQuery,
     timetableLinesFromParams,
+    timetableTitle,
     toggleLine,
 } from "@/timetable";
 
@@ -155,5 +157,31 @@ describe("lines named by their slugs", () => {
         expect(canonicalLineParams({ stop: "s", lines: "t::8,n1" }, lines)).toEqual({ stop: "s", lines: "8,n1" });
         expect(canonicalLineParams({ stop: "s", line: "n1" }, lines)).toBeNull();
         expect(canonicalLineParams({ stop: "s" }, lines)).toBeNull();
+    });
+});
+
+describe("canonicalTimetablePath", () => {
+    const stop = { id: "14950", slug: "piotrkowska-02" };
+    const line = { id: "8", slug: "n1" };
+
+    it("names the stop and the line by their slugs", () => {
+        expect(canonicalTimetablePath("trojmiasto")).toBe("/trojmiasto/timetable");
+        expect(canonicalTimetablePath("trojmiasto", stop)).toBe("/trojmiasto/timetable/piotrkowska-02");
+        expect(canonicalTimetablePath("trojmiasto", null, line)).toBe("/trojmiasto/timetable/lines/n1");
+        expect(canonicalTimetablePath("trojmiasto", stop, line)).toBe("/trojmiasto/timetable/piotrkowska-02/lines/n1");
+    });
+
+    it("falls back to the id of a stop the node gives no slug", () => {
+        expect(canonicalTimetablePath("p", { id: "14950", slug: null })).toBe("/p/timetable/14950");
+    });
+});
+
+describe("timetableTitle", () => {
+    it("names the stop with its variant and the line", () => {
+        expect(timetableTitle({ name: "Piotrkowska", variant: "02" }, { symbol: "8" })).toBe(
+            "Rozkład jazdy linii 8 na przystanku Piotrkowska 02 – Co Jedzie?",
+        );
+        expect(timetableTitle({ name: "Piotrkowska" })).toBe("Rozkład jazdy na przystanku Piotrkowska – Co Jedzie?");
+        expect(timetableTitle(null, { symbol: "N1" })).toBe("Rozkład jazdy linii N1 – Co Jedzie?");
     });
 });
