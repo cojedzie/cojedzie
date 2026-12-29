@@ -46,10 +46,11 @@ Specs and plans are valid only while their task is in progress. They must not re
 
 ## Wiki
 
-Before working on a task, read the page(s) matching its topic. Pages are split into `api/` and `frontend/`.
+Before working on a task, read the page(s) matching its topic. Pages are split into `api/`, `frontend/` and `infra/`.
 
 | Task touches | Read |
 |---|---|
+| The agent's workflow, its triggers, prompts and runner | `contrib/agents/wiki/infra/agent.md` |
 | API controllers, providers, request flow (overview) | `contrib/agents/wiki/api/architecture.md` |
 | Query parameters, requirements, bindings, filter handlers, embeds | `contrib/agents/wiki/api/filtering.md` |
 | DTOs, entities, ids, converters, serialization groups | `contrib/agents/wiki/api/dto-and-entities.md` |

@@ -13,6 +13,10 @@ next to its type (`Bug`, `Feature`, `Task`) and its component, area and location
 | _(none, ours)_             | `ready-for-ux`       | Needs UX/UI design before implementation |
 | `wontfix`                  | `wontfix`            | Will not be actioned                     |
 
+Next to the triage label, `agent-working` ("An agent is working on this") marks an issue or PR the agent
+(`contrib/agents/wiki/infra/agent.md`) is working on right now. The agent's workflow adds it when a run starts and
+removes it when the run ends; it is not a triage role.
+
 `ready-for-ux` is a role of our own: the issue is specified, but its look or interaction still has to be designed.
 Its body carries a **UX/UI brief** (see the publishing section of `issue-tracker.md`). Skills never pick up a
 `ready-for-ux` issue for implementation. Once the design is settled, its outcome goes into the issue

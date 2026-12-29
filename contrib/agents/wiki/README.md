@@ -5,7 +5,8 @@ and anything learned during sessions that isn't obvious from the code.
 
 ## Pages
 
-Pages are split by component: `api/` for the Symfony backend, `frontend/` for the Vue app. Put cross-cutting
+Pages are split by component: `api/` for the Symfony backend, `frontend/` for the Vue app, `infra/` for what runs
+around them. Put cross-cutting
 topics on the side that owns them and link from the other (e.g. federation: node side in `api/`, client side
 in `frontend/`).
 
@@ -28,10 +29,16 @@ in `frontend/`).
 |---|---|
 | [frontend/architecture.md](frontend/architecture.md) | Vue 3 app, app shell and navigation, timetable pages, Express server, Pinia stores and persistence, API client, node load balancing, stylesheets (Tailwind, scoped CSS, design tokens), Storybook |
 
+### Infrastructure (`infra/`)
+
+| Page | Contents |
+|---|---|
+| [infra/agent.md](infra/agent.md) | The unattended agent: its triggers, what a run does, its labels and its runner |
+
 ## Maintaining the wiki
 
 - Update the relevant page when a session discovers something non-obvious (a gotcha, a cross-cutting flow,
-  why something is the way it is). Create a new page in `api/` or `frontend/` if no existing one fits, and
+  why something is the way it is). Create a new page in `api/`, `frontend/` or `infra/` if no existing one fits, and
   add it to the table above and to the lookup table in `AGENTS.md`.
 - Keep pages factual and verified against the code; remove or fix statements that turn out to be wrong.
 - Don't duplicate what is trivially discoverable (file listings, single-class behaviour).
