@@ -1,6 +1,6 @@
 # 0046. The agent runs in auto mode on its own runner
 
-- **Status:** Accepted
+- **Status:** Superseded by [0047](../0047-the-agent-runs-in-auto-mode-and-follows-ci-on-its-own-prs.md)
 - **Date:** 2026-12-29
 - **Applies to:** `.github/workflows/agent.yml`, `contrib/agents/prompts/**`
 

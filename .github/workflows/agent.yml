@@ -1,9 +1,9 @@
 name: Agent
 
 # The unattended agent (#334), acting as cojedzie-agent[bot] on the self-hosted runner set up by cojedzie/agent-runner:
-# it implements issues labelled ready-for-agent, addresses reviews of its own PRs and follows comments that mention
-# @cojedzie-agent. What it does on each trigger is in contrib/agents/prompts/, how it is set up in
-# contrib/agents/wiki/infra/agent.md.
+# it implements issues labelled ready-for-agent, addresses reviews of its own PRs, fixes them when CI fails and follows
+# comments that mention @cojedzie-agent. What it does on each trigger is in contrib/agents/prompts/, how it is set up
+# in contrib/agents/wiki/infra/agent.md.
 on:
   issues:
     types: [labeled]
@@ -13,6 +13,9 @@ on:
     types: [created]
   pull_request_review_comment:
     types: [created]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 
 # the agent's app token does the writing
 permissions:
@@ -21,10 +24,15 @@ permissions:
 jobs:
   # Works out what the agent's job needs before it starts: the concurrency group of a job can't come from its own steps.
   route:
-    # Never the bot itself; the action also refuses anyone without write access, and every bot. On the bot's own PRs a
-    # review comment is part of a review (even a lone reply is submitted as one), so the review trigger covers it.
+    # The bot's own events start a run only when CI fails on its push (ADR 0047); otherwise never the bot itself, and
+    # the action refuses anyone without write access and every other bot. On the bot's own PRs a review comment is part
+    # of a review (even a lone reply is submitted as one), so the review trigger covers it.
     if: >-
-      github.actor != vars.AGENT_BOT_NAME && (
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'failure'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_repository.full_name == github.repository)
+      || github.actor != vars.AGENT_BOT_NAME && (
         (github.event_name == 'issues' && github.event.label.name == 'ready-for-agent')
         || (github.event_name == 'pull_request_review'
           && github.event.pull_request.user.login == vars.AGENT_BOT_NAME
@@ -40,12 +48,15 @@ jobs:
       issues: read
       pull-requests: read
     outputs:
+      number: ${{ steps.route.outputs.number }}
       prompt: ${{ steps.route.outputs.prompt }}
       ref: ${{ steps.route.outputs.ref }}
       session: ${{ steps.route.outputs.session }}
     steps:
       # A PR's trigger works on the PR's branch, an issue's on master. A fork's branch isn't in this repository: the
       # action skips forks' PRs anyway, so their runs check out master and end there.
+      #
+      # A failed CI run is only the agent's to fix on its own open PR, and only while it is about the PR's head.
       #
       # An issue and the PRs that close it share one session, resumed by every run on them, so a review is addressed
       # by the session that wrote the code. A PR that closes no issue has its own.
@@ -58,13 +69,26 @@ jobs:
           EVENT: ${{ github.event_name }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           ON_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
+          BOT: ${{ vars.AGENT_BOT_NAME }}
+          CI_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          CI_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           ref=$DEFAULT_BRANCH
           case "$EVENT" in
             issues) prompt=implement ;;
             pull_request_review) prompt=review ;;
+            workflow_run) prompt=ci ;;
             *) prompt=mention ;;
           esac
+          if [[ "$EVENT" == workflow_run ]]; then
+            NUMBER=$(gh api "repos/$GH_REPO/pulls?state=open&head=${GH_REPO%%/*}:$CI_BRANCH" \
+              --jq "map(select(.user.login == \"$BOT\" and .head.sha == \"$CI_SHA\")) | first | .number // empty")
+            if [[ -z "$NUMBER" ]]; then
+              echo "CI failed on $CI_BRANCH at $CI_SHA, which isn't the head of an open PR of the agent's"
+              exit 0
+            fi
+            ON_PR=true
+          fi
           session=$NUMBER
           if [[ "$ON_PR" == true ]]; then
             read -r cross head closes < <(gh pr view "$NUMBER" \
@@ -74,6 +98,7 @@ jobs:
             if [[ -n "$closes" ]]; then session=$closes; fi
           fi
           {
+            echo "number=$NUMBER"
             echo "prompt=$prompt"
             echo "ref=$ref"
             echo "session=$session"
@@ -82,6 +107,7 @@ jobs:
 
   agent:
     needs: route
+    if: needs.route.outputs.number
     runs-on: [self-hosted, agent]
     timeout-minutes: 180
     # One run per session at a time, queued and never cancelled: two runs resuming one session would split it.
@@ -90,7 +116,7 @@ jobs:
       cancel-in-progress: false
     env:
       COMPOSE_PROJECT_NAME: cojedzie-agent
-      NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      NUMBER: ${{ needs.route.outputs.number }}
       SESSION: ${{ needs.route.outputs.session }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -101,12 +127,52 @@ jobs:
           client-id: ${{ vars.AGENT_CLIENT_ID }}
           private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
 
+      # CI fixes on a PR stop after three in a row: a fourth failure goes to a human. Any other run on the PR, or a
+      # failure on someone else's push, starts the count again. A queued CI run whose failure is no longer about the
+      # PR's head has nothing left to do.
+      - name: Check the run is still needed
+        id: gate
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          EVENT: ${{ github.event_name }}
+          BOT: ${{ vars.AGENT_BOT_NAME }}
+          CI_SHA: ${{ github.event.workflow_run.head_sha }}
+          CI_ACTOR: ${{ github.event.workflow_run.actor.login }}
+          CI_URL: ${{ github.event.workflow_run.html_url }}
+          MAX_CI_FIXES: 3
+        run: |
+          state=$HOME/.local/state/agent-sessions
+          mkdir -p "$state"
+          count=$state/ci-fixes-$NUMBER
+          if [[ "$EVENT" != workflow_run ]]; then
+            rm -f "$count"
+          else
+            head=$(gh pr view "$NUMBER" --json headRefOid --jq .headRefOid)
+            if [[ "$head" != "$CI_SHA" ]]; then
+              echo "The PR moved on from $CI_SHA to $head since CI failed"
+              exit 0
+            fi
+            if [[ "$CI_ACTOR" != "$BOT" ]]; then rm -f "$count"; fi
+            fixes=$(cat "$count" 2>/dev/null || echo 0)
+            if (( fixes >= MAX_CI_FIXES )); then
+              gh issue comment "$NUMBER" --body "> *This was generated by AI.*
+
+          CI failed again after $fixes fixes in a row by the agent: $CI_URL. It needs a human now."
+              gh issue edit "$NUMBER" --add-label ready-for-human
+              exit 0
+            fi
+            echo $((fixes + 1)) > "$count"
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
       - name: Claim it
+        if: steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: gh issue edit "$NUMBER" --add-label agent-working
 
       - uses: actions/checkout@v7
+        if: steps.gate.outputs.go == 'true'
         with:
           ref: ${{ needs.route.outputs.ref }}
           fetch-depth: 0
@@ -114,6 +180,7 @@ jobs:
 
       # as in a worktree (AGENTS.md, "Delivering a change"); gh stack for stacked PRs
       - name: Install dependencies
+        if: steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: |
@@ -123,25 +190,28 @@ jobs:
           gh extension list | grep -q 'github/gh-stack' || gh extension install github/gh-stack --pin v0.3.0
 
       - name: Write the prompt
+        if: steps.gate.outputs.go == 'true'
         id: prompt
         env:
           PROMPT: contrib/agents/prompts/${{ needs.route.outputs.prompt }}.md
           BRANCH: ${{ needs.route.outputs.ref }}
           COMMENT_URL: ${{ github.event.comment.html_url }}
           REVIEW_URL: ${{ github.event.review.html_url }}
+          CI_URL: ${{ github.event.workflow_run.html_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         # envsubst takes the names to fill in literally, hence the single quotes
         run: |
           # shellcheck disable=SC2016
           {
             echo 'prompt<<AGENT_PROMPT_END'
-            envsubst '$NUMBER $GH_REPO $BRANCH $COMMENT_URL $REVIEW_URL $RUN_URL' < "$PROMPT"
+            envsubst '$NUMBER $GH_REPO $BRANCH $COMMENT_URL $REVIEW_URL $CI_URL $RUN_URL' < "$PROMPT"
             echo 'AGENT_PROMPT_END'
           } >> "$GITHUB_OUTPUT"
 
       # The issue's Effort field picks the model, Medium when it has none: High and Medium go to Opus at that effort,
       # Low to Sonnet at high effort. A PR takes the Effort of the issue it closes.
       - name: Choose the model
+        if: steps.gate.outputs.go == 'true'
         id: model
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
@@ -171,6 +241,7 @@ jobs:
       # The session's id is kept on the runner, next to its transcript in ~/.claude; a session whose transcript is gone
       # starts over.
       - name: Find the session
+        if: steps.gate.outputs.go == 'true'
         id: session
         run: |
           file=$HOME/.local/state/agent-sessions/$SESSION
@@ -182,9 +253,10 @@ jobs:
             echo "A new session"
           fi
 
-      # Auto mode (the action's default): a safety review decides any command the allow list doesn't cover; the list
+      # Auto mode: a safety review decides any command the allow list doesn't cover; the list
       # only spares the common ones the review.
       - name: Run the agent
+        if: steps.gate.outputs.go == 'true'
         id: agent
         uses: anthropics/claude-code-action@v1
         env:
@@ -194,8 +266,12 @@ jobs:
           github_token: ${{ steps.token.outputs.token }}
           bot_id: ${{ vars.AGENT_BOT_ID }}
           bot_name: ${{ vars.AGENT_BOT_NAME }}
+          # The bot's pushes start the CI runs the CI trigger follows, so only those runs let the bot through. A set
+          # allowed_bots turns the action's auto mode default off, hence the explicit --permission-mode (ADR 0047).
+          allowed_bots: ${{ github.event_name == 'workflow_run' && vars.AGENT_BOT_NAME || '' }}
           prompt: ${{ steps.prompt.outputs.prompt }}
           claude_args: >-
+            --permission-mode auto
             --model ${{ steps.model.outputs.model }}
             --effort ${{ steps.model.outputs.effort }}
             --max-turns 300
@@ -224,7 +300,7 @@ jobs:
 
       # Containers write as other users, so the logs are emptied from a container; nothing of a run stays behind
       - name: Clean up
-        if: always()
+        if: always() && steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: |

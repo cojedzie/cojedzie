@@ -69,7 +69,7 @@ Don't write one for local implementation details that the code and the wiki alre
 | [0043](0043-breadcrumbs-are-declared-by-routes.md) | Breadcrumbs are declared by routes, named from what the pages loaded | Accepted |
 | [0044](0044-values-derived-from-the-timetable-are-cached-until-an-import-ends.md) | Values derived from the timetable are cached until an import ends | Accepted |
 | [0045](0045-stops-are-addressed-by-slugs-unique-within-a-provider.md) | Stops are addressed by slugs unique within a provider | Accepted |
-| [0046](0046-the-agent-runs-in-auto-mode-on-its-own-runner.md) | The agent runs in auto mode on its own runner | Accepted |
+| [0047](0047-the-agent-runs-in-auto-mode-and-follows-ci-on-its-own-prs.md) | The agent runs in auto mode on its own runner, and follows CI on its own PRs | Accepted |
 
 <!-- Add a row for each new ADR: | [0001](0001-short-title.md) | Title | Accepted | -->
 
@@ -87,5 +87,6 @@ Don't write one for local implementation details that the code and the wiki alre
 | [0025](archive/0025-imported-schedules-are-versioned-by-validity.md) | Imported schedules are versioned by validity | Superseded by [0039](0039-timetable-entries-are-valid-for-the-days-they-belong-to.md) |
 | [0027](archive/0027-stale-imported-data-is-collected-by-retention-and-validity.md) | Stale imported data is collected by retention and validity | Superseded by [0038](0038-stale-data-is-collected-by-retention-and-validity-with-a-grace.md) |
 | [0032](archive/0032-calendar-dates-are-temporal-plain-dates.md) | Calendar dates are Temporal plain dates | Superseded by [0033](0033-dates-and-times-in-the-frontend-are-temporal.md) |
+| [0046](archive/0046-the-agent-runs-in-auto-mode-on-its-own-runner.md) | The agent runs in auto mode on its own runner | Superseded by [0047](0047-the-agent-runs-in-auto-mode-and-follows-ci-on-its-own-prs.md) |
 
 <!-- Move rows here when archiving: | [0001](archive/0001-short-title.md) | Title | Superseded by [0002](0002-new-title.md) | -->
