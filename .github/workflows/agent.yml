@@ -1,0 +1,159 @@
+name: Agent
+
+# The unattended agent (#334), acting as cojedzie-agent[bot] on the self-hosted runner set up by cojedzie/agent-runner:
+# it implements issues labelled ready-for-agent, addresses reviews of its own PRs and follows comments that mention
+# @cojedzie-agent. What it does on each trigger is in contrib/agents/prompts/, how it is set up in
+# contrib/agents/wiki/infra/agent.md.
+on:
+  issues:
+    types: [labeled]
+  pull_request_review:
+    types: [submitted]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+# the agent's app token does the writing
+permissions:
+  contents: read
+
+jobs:
+  agent:
+    # Never the bot itself; the action also refuses anyone without write access, and every bot. On the bot's own PRs a
+    # review comment is part of a review (even a lone reply is submitted as one), so the review trigger covers it.
+    if: >-
+      github.actor != vars.AGENT_BOT_NAME && (
+        (github.event_name == 'issues' && github.event.label.name == 'ready-for-agent')
+        || (github.event_name == 'pull_request_review'
+          && github.event.pull_request.user.login == vars.AGENT_BOT_NAME
+          && contains(fromJSON('["changes_requested", "commented"]'), github.event.review.state))
+        || (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@cojedzie-agent'))
+        || (github.event_name == 'pull_request_review_comment'
+          && github.event.pull_request.user.login != vars.AGENT_BOT_NAME
+          && contains(github.event.comment.body, '@cojedzie-agent'))
+      )
+    runs-on: [self-hosted, agent]
+    timeout-minutes: 180
+    # one run per issue or PR at a time, queued and never cancelled
+    concurrency:
+      group: agent-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
+    env:
+      COMPOSE_PROJECT_NAME: cojedzie-agent
+      NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Get a token of the agent's app
+        id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.AGENT_CLIENT_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+
+      # A PR's trigger works on the PR's branch, an issue's on master. A fork's branch isn't in this repository: the
+      # action skips forks' PRs anyway, so their runs check out master and end there.
+      - name: Choose the prompt and the branch
+        id: trigger
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          EVENT: ${{ github.event_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          ON_PR: ${{ github.event.issue.pull_request != null }}
+        run: |
+          ref=$DEFAULT_BRANCH
+          case "$EVENT" in
+            issues) prompt=implement ;;
+            pull_request_review) prompt=review ;;
+            *) prompt=mention ;;
+          esac
+          if [[ -n "$HEAD_REF" && "$HEAD_REPO" == "$GH_REPO" ]]; then
+            ref=$HEAD_REF
+          elif [[ "$EVENT" == issue_comment && "$ON_PR" == true ]]; then
+            read -r cross head < <(gh pr view "$NUMBER" --json isCrossRepository,headRefName --jq '"\(.isCrossRepository) \(.headRefName)"')
+            [[ "$cross" == false ]] && ref=$head
+          fi
+          echo "prompt=$prompt" >> "$GITHUB_OUTPUT"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Prompt $prompt on $ref"
+
+      - name: Claim it
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: gh issue edit "$NUMBER" --add-label agent-working
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.trigger.outputs.ref }}
+          fetch-depth: 0
+          token: ${{ steps.token.outputs.token }}
+
+      # as in a worktree (AGENTS.md, "Delivering a change"); gh stack for stacked PRs
+      - name: Install dependencies
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          task composer -- install --no-interaction
+          task npm -- ci
+          npm ci
+          gh extension list | grep -q 'github/gh-stack' || gh extension install github/gh-stack --pin v0.3.0
+
+      - name: Write the prompt
+        id: prompt
+        env:
+          PROMPT: contrib/agents/prompts/${{ steps.trigger.outputs.prompt }}.md
+          BRANCH: ${{ steps.trigger.outputs.ref }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
+          REVIEW_URL: ${{ github.event.review.html_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        # envsubst takes the names to fill in literally, hence the single quotes
+        run: |
+          # shellcheck disable=SC2016
+          {
+            echo 'prompt<<AGENT_PROMPT_END'
+            envsubst '$NUMBER $GH_REPO $BRANCH $COMMENT_URL $REVIEW_URL $RUN_URL' < "$PROMPT"
+            echo 'AGENT_PROMPT_END'
+          } >> "$GITHUB_OUTPUT"
+
+      # Auto mode (the action's default): a safety review decides any command the allow list doesn't cover; the list
+      # only spares the common ones the review.
+      - name: Run the agent
+        uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.token.outputs.token }}
+          bot_id: ${{ vars.AGENT_BOT_ID }}
+          bot_name: ${{ vars.AGENT_BOT_NAME }}
+          prompt: ${{ steps.prompt.outputs.prompt }}
+          claude_args: >-
+            --max-turns 300
+            --allowedTools "Bash(git:*),Bash(gh:*),Bash(task:*),Bash(docker compose:*),Bash(docker run:*),Bash(agent-media-upload:*)"
+
+      - name: Hand over to a human
+        if: failure() && steps.token.outputs.token
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue comment "$NUMBER" --body "> *This was generated by AI.*
+
+          The agent's run failed and stopped here: $RUN_URL. It needs a human now."
+          gh issue edit "$NUMBER" --add-label ready-for-human
+
+      # Containers write as other users, so the logs are emptied from a container; nothing of a run stays behind
+      - name: Clean up
+        if: always()
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          docker compose down --volumes --remove-orphans || true
+          if [[ -d api/var/log ]]; then
+            docker run --rm -v "$PWD/api/var/log:/log" alpine find /log -mindepth 1 -delete || true
+          fi
+          if [[ -n "$GH_TOKEN" ]]; then
+            gh issue edit "$NUMBER" --remove-label agent-working || true
+          fi
