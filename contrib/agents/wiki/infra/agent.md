@@ -33,7 +33,7 @@ the second while the first still runs.
 3. Dependencies as in a worktree (`task composer -- install`, `task npm -- ci`, the root `npm ci` for the commit hooks)
    and `gh stack`.
 4. The agent, in the action's auto mode: a safety review decides any command the allow list in the workflow doesn't
-   cover, so it can run what a task needs (Docker, Playwright, tests) without the workflow listing it.
+   cover, so it can run what a task needs (Docker, Playwright, tests) without the workflow listing it (ADR 0046).
 5. Cleanup: the compose project `cojedzie-agent` is taken down with its volumes and `api/var/log` emptied.
 
 The app has no Workflows permission, so the agent can't change `.github/workflows/`: changes there are made in an
