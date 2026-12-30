@@ -329,7 +329,11 @@ with the departures page, #361) lists the stops of the URL, each named (`StopLab
 lines (`StopDestinations`, from the emitted stops); a single stop is held for at most `BREADCRUMB_HOLD_MS` while the
 next loads (`useHeld`, a value that keeps what it was for a while once it goes `null`), so moving between stops
 doesn't flash a placeholder. With two stops or more each has a remove button (`aria-label` "Usuń przystanek" and the
-stop), leading to the others with the same lines and day. Each line there is a
+stop), leading to the others with the same lines and day; "Dodaj przystanek" below them opens `StopSearch` (same
+folder) in a `UiSheet` on a phone, a `UiDialog` by the button from `md`. It finds stops only (`searchStopGroups`,
+from three characters), each row's button adding the stop, disabled for the stops already chosen, and a name's
+heading has "wybierz wszystkie" (when it has two stops not chosen yet) adding them at once; it only emits `select`,
+the layout pushes the URL with the stops added (`withStops`) and the section closes the search. Each line there is a
 link ("Linia 8") to the stop limited to it, the same `lineAtStop` the line picker leads to (so `?date=` is kept), with
 a focus ring; the lines shown are current, their symbols filled (`LineSymbol filled`: the number on the line type's
 colour): `aria-current="page"` on the link to the page itself (`isExactActive` of a custom `router-link`),
@@ -424,8 +428,9 @@ Its "Przystanki" section searches stop groups by name from three characters, thr
 (`components/stop-picker/search.ts`, framework-free, taking the API client, shared with `StopPicker` so both find stops
 alike, each with its main destinations: `embed=destinations&destinations=main`); a late answer to an older query is dropped, and an empty answer
 says "Brak przystanków dla „…”". The results stay while a longer query is searched, as in `StopPicker`, so they don't
-flicker away while typing; the spinner shows only while there are none yet. Group names are only headings (timetables
-are of single stops); each stop is a `StopPickerEntry` whose `primary-action` is `TimetableStopLink`
+flicker away while typing; the spinner shows only while there are none yet. Group names are headings, with "wybierz
+wszystkie" opening the name's stops as one multi-stop timetable (below) when it has several; each stop is a
+`StopPickerEntry` whose `primary-action` is `TimetableStopLink`
 (`components/timetable/`), a stretched router link to `timetable-stop` with only the stop's slug, so a newly opened
 stop starts at today. Below three characters the section is "Ostatnio wybierane", the history store rendered by
 `StopPickerHistory`, whose scoped `primary-action` slot (receiving the stop) the search fills with the same link; by
@@ -475,7 +480,9 @@ names each stop by its slug, `canonicalTimetablePath` and `timetableTitle` ("na 
 and the crumb is "2 przystanki" (`stopsCountLabel`, the Polish plural forms), known from the URL so never pending: a
 crumb's `content` is `null` while it waits for data, `undefined` when it needs none. The stop page gives the
 timetable `show-stops` (below) with several stops. The line page
-next to a multi-stop timetable marks no stop on its rail.
+next to a multi-stop timetable marks no stop on its rail. The timetable search's "wybierz wszystkie" on a name with
+several stops opens them as one (a link to `timetable-stop` with their slugs); stop sets (#254) are meant to open
+the same way.
 
 **Lines in URLs are named by their slugs too** (`/trojmiasto/timetable/lines/n1`, `/piotrkowska-02/lines/8,n1`), the
 slug being the line's symbol in lowercase. `Line.slug` may be null or missing as well, so links name a line by

@@ -1,6 +1,6 @@
 <template>
-    <!-- the stops chosen, each with its directions and lines: a multi-stop timetable's, made to be shared with the
-         departures page (#361) -->
+    <!-- the stops chosen, each with its directions and lines, and the way to add more: a multi-stop timetable's, made to
+         be shared with the departures page (#361) -->
     <section class="chosen-stops" :aria-labelledby="titleId">
         <h2 :id="titleId" class="title">Przystanki</h2>
         <ul class="stops">
@@ -33,17 +33,46 @@
                 </button>
             </li>
         </ul>
+
+        <button
+            ref="add-button"
+            type="button"
+            class="btn btn-action add"
+            aria-haspopup="dialog"
+            :aria-expanded="adding ? 'true' : 'false'"
+            @click="adding = !adding"
+        >
+            <ui-icon icon="increment" />
+            Dodaj przystanek
+        </button>
+        <teleport to="#popups">
+            <!-- a sheet on a phone, a popup by the button from md -->
+            <component
+                :is="desktop ? UiDialog : UiSheet"
+                v-if="adding"
+                v-bind="desktop ? { reference: addButton, arrow: true, placement: 'bottom-start' } : {}"
+                title="Dodaj przystanek"
+                class="search-popup"
+                @leave="adding = false"
+            >
+                <stop-search :chosen="chosen" @select="add" />
+            </component>
+        </teleport>
     </section>
 </template>
 
 <script setup lang="ts">
-import { useId } from "vue";
+import { computed, ref, useId, useTemplateRef } from "vue";
+import { useMediaQuery } from "@vueuse/core";
 import type { RouteLocationRaw } from "vue-router";
 import type { Line, StopWithDestinations } from "@/model";
 import { stopName } from "@/timetable/model";
 import StopDestinations from "@/components/stop/StopDestinations.vue";
 import StopLabel from "@/components/stop/StopLabel.vue";
+import StopSearch from "@/components/stop-picker/StopSearch.vue";
+import UiDialog from "@/components/ui/UiDialog.vue";
 import UiIcon from "@/components/ui/UiIcon.vue";
+import UiSheet from "@/components/ui/UiSheet.vue";
 import UiTooltip from "@/components/ui/UiTooltip.vue";
 
 defineOptions({ name: "ChosenStops" });
@@ -51,7 +80,7 @@ defineOptions({ name: "ChosenStops" });
 /** A stop as the URL names it, with the stop once it is loaded; `missing` when the provider has no such stop */
 export type ChosenStop = { param: string; stop: StopWithDestinations | null; missing?: boolean };
 
-defineProps<{
+const props = defineProps<{
     stops: ChosenStop[];
     /** Makes the stops' lines links to where this leads (the timetable limited to the line) */
     lineTo?: (line: Line, toggle?: boolean) => RouteLocationRaw;
@@ -59,10 +88,22 @@ defineProps<{
     current?: string[];
 }>();
 
-/** `remove`: the stop, as the URL names it, to leave out */
-const emit = defineEmits<{ remove: [param: string] }>();
+/** `remove`: the stop, as the URL names it, to leave out; `add`: the stops found to add */
+const emit = defineEmits<{ remove: [param: string]; add: [stops: StopWithDestinations[]] }>();
 
 const titleId = useId();
+const desktop = useMediaQuery("(min-width: 768px)");
+const addButton = useTemplateRef<HTMLButtonElement>("add-button");
+const adding = ref(false);
+
+/** The stops loaded, which the search can't add again */
+const chosen = computed(() => props.stops.flatMap(({ stop }) => (stop ? [stop] : [])));
+
+// picking a stop adds it and closes the search
+function add(stops: StopWithDestinations[]) {
+    adding.value = false;
+    emit("add", stops);
+}
 </script>
 
 <style scoped>
@@ -120,6 +161,26 @@ const titleId = useId();
     @variant md {
         min-inline-size: auto;
         min-block-size: auto;
+    }
+}
+
+.add {
+    display: inline-flex;
+    gap: --spacing(1);
+    align-items: center;
+    min-block-size: --spacing(11);
+    margin-block-start: --spacing(2);
+    font-size: var(--text-sm);
+
+    @variant md {
+        min-block-size: auto;
+    }
+}
+
+/* the popup is wide enough for a stop's row with its destinations */
+.search-popup {
+    @variant md {
+        inline-size: min(28rem, calc(100vw - --spacing(8)));
     }
 }
 </style>
