@@ -44,6 +44,16 @@ ellipsis.
 
 <Canvas of={UiToggleGroupStories.Narrow} />
 
+With `wrap`, long labels wrap onto more lines instead, nothing is cut: the options share the row evenly and are all
+as tall as the tallest.
+
+<Canvas of={UiToggleGroupStories.Wrapped} />
+
+## Custom options
+
+The `option` slot replaces what an option shows (`{ option, selected }`), e.g. a line's symbol before its label. Put
+the text in a `.caption`, so it is cut or wrapped like a label (`Track/Direction Switch`).
+
 ## After the options
 
 The `after` slot adds more to the group after its options, styled with `ui-control-segment`, e.g. a "⋮" menu of the

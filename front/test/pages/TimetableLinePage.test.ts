@@ -140,14 +140,15 @@ const requests = (endpoint: string) => get.mock.calls.filter(([called]) => calle
 type Wrapper = Awaited<ReturnType<typeof mountSection>>["wrapper"];
 
 const direction = (wrapper: Wrapper) => wrapper.find("[role=group][aria-label=Kierunek]");
+// the destination of each option; the line's symbol before it is the switch's own test
 const segments = (wrapper: Wrapper) =>
     direction(wrapper)
         .findAll("button[aria-pressed]")
-        .map(segment => segment.text());
+        .map(segment => segment.find(".caption").text());
 const pressed = (wrapper: Wrapper) =>
     direction(wrapper)
         .findAll("button[aria-pressed=true]")
-        .map(segment => segment.text());
+        .map(segment => segment.find(".caption").text());
 const overflow = (wrapper: Wrapper) => direction(wrapper).find("button[aria-haspopup]");
 const menu = (wrapper: Wrapper) => wrapper.findAll(".popup li button");
 /** The stop rail, the line page's list (the section's breadcrumbs are one too) */

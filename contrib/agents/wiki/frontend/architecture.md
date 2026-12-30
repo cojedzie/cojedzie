@@ -120,10 +120,12 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   `between(departures, "09:00", "10:30")` and `ofLine(departures, line)` cut the slices.
 - `components/track/` — tracks. `TrackPicker` (departure filters) shows each track's description and stops. The line
   page has its own two, thin over `src/timetable`: `TrackDirectionSwitch` (`v-model` track), a `UiToggleGroup`
-  "Kierunek" of the line's **main** tracks named by their destination (`trackEndsLabel`, origin → destination, for main
-  tracks sharing one), and in its `after` slot a "⋮" button (`overflow` icon) opening a `UiMenu` of the side tracks
-  (and those without a kind), each `trackEndsLabel`, the chosen one `aria-current`. The button is there only when the
-  line has side tracks; with one chosen no segment is pressed, and the button is filled like a pressed one and named
+  "Kierunek" of the line's **main** tracks, each the line's `LineSymbol` (`simple filled`, so it reads on the pressed
+  fill too) and their destination (`trackEndsLabel`, origin → destination, for main tracks sharing one), as on the
+  vehicles: the symbol is what tells riders the options are where the line goes, there is no visible label. It is a
+  `wrap` group, a long name wraps rather than being cut (line 106 on a 390px phone). In its `after` slot a "⋮" button
+  (`overflow` icon) opens a `UiMenu` of the side tracks (and those without a kind), each `trackEndsLabel`, the chosen
+  one `aria-current`. The button is there only when the line has side tracks; with one chosen no segment is pressed, and the button is filled like a pressed one and named
   "Inne przebiegi: <track>". Like `UiSectionSettings`, opening the menu focuses its first item and Escape returns to
   the button. It has two roots (the menu is teleported), so the page places it in a box of its own;
   `TrackStopRail` (`track`, `current` stop id), the stops on a vertical line in `var(--color-line-<type>)` with a dot
@@ -171,11 +173,14 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   button opens: the direction switch's menu, the heading's line picker). Having two roots, it takes no
   class: a parent places it in a box of its own. Stories: `Ui/Section`, `Ui/Section/Settings`.
 - `components/ui/UiToggleGroup.vue` — one of a few options side by side (`v-model`, `options` of `{ value, label,
-  icon? }`, `label` for screen readers, `variant` `normal`/`primary`, `size` `small`/`normal`/`large`): a
+  icon? }`, `label` for screen readers, `variant` `normal`/`primary`, `size` `small`/`normal`/`large`, `wrap`): a
   `role="group"` of buttons with `aria-pressed`, styled like the switch. A thumb measured from the selected button
   slides under it; until it is measured (first render, tests) the selected button fills itself. Only `large` is 44px
-  high. Its `after` slot holds more of the group after the options, a `ui-control-segment` (the direction switch's
-  "⋮"); with a value no option has, nothing is pressed and the thumb is gone. Generic in the value type, so its story
+  high. Labels are cut with an ellipsis; with `wrap` they wrap, the options share the row evenly (`flex: 1 1 0`,
+  sized by their labels a long one squeezes the other into breaking words) and stretch to the tallest. The `option`
+  slot (`{ option, selected }`) replaces an option's icon and label; its text goes in a `.caption` (styled through
+  `:deep`) to be cut or wrapped. Its `after` slot holds more of the group after the options, a `ui-control-segment`
+  (the direction switch's "⋮"); with a value no option has, nothing is pressed and the thumb is gone. Generic in the value type, so its story
   casts it to a component with string values for `Meta`. Story:
   `Ui/ToggleGroup`.
 - `components/ui/UiDatePicker.vue` + `UiCalendar.vue` — choosing one day (`v-model` `Temporal.PlainDate`, `min`/`max`,

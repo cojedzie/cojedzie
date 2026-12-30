@@ -9,6 +9,7 @@ type Args = {
     options: UiToggleGroupOption<string>[];
     variant?: "normal" | "primary";
     size?: "small" | "normal" | "large";
+    wrap?: boolean;
     "onUpdate:modelValue"?: (value: string) => void;
 };
 const component = UiToggleGroup as unknown as ConcreteComponent<Args>;
@@ -104,4 +105,9 @@ export const Narrow: Story = {
             { value: "combined", label: "Wszystkie razem", icon: "timetable" },
         ],
     },
+};
+
+export const Wrapped: Story = {
+    render: Narrow.render,
+    args: { ...Narrow.args, wrap: true },
 };
