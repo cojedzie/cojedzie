@@ -138,3 +138,17 @@ export function between(departures: Departure[], from: string, to: string): Depa
 export function ofLine(departures: Departure[], line: Line): Departure[] {
     return departures.filter(departure => departure.line.id === line.id);
 }
+
+/** Brama Wyżynna across the street, the other stop of a multi-stop timetable */
+export const otherStop: Stop = { id: "bw2", name: "Brama Wyżynna", variant: "02", $type: "vnd.cojedzie.stop" };
+
+/** The runs at two stops: line 8 and every other run of line 6 leave from the stop across the street */
+export function atTwoStops(departures: Departure[]): Departure[] {
+    let six = 0;
+
+    return departures.map(departure => {
+        const across = departure.line.id === lines.eight.id || (departure.line.id === lines.six.id && six++ % 2 === 1);
+
+        return across ? { ...departure, stop: otherStop } : departure;
+    });
+}

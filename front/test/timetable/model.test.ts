@@ -45,6 +45,7 @@ const twelve = line("l12", "12");
 
 type Options = {
     line?: Line;
+    stop?: Departure["stop"];
     display?: string;
     serviceDay?: string;
     state?: DepartureState;
@@ -57,7 +58,7 @@ function entry(scheduled: string, options: Options = {}): Departure {
         key: `${options.line?.id ?? six.id}-${scheduled}`,
         display: options.display ?? "Łostowice",
         line: options.line ?? six,
-        stop: { id: "s", name: "Brama Wyżynna", $type: "vnd.cojedzie.stop" },
+        stop: options.stop ?? { id: "s", name: "Brama Wyżynna", $type: "vnd.cojedzie.stop" },
         scheduled: Temporal.Instant.from(scheduled),
         estimated: options.estimated ? Temporal.Instant.from(options.estimated) : null,
         delay: options.estimated
@@ -116,6 +117,30 @@ describe("timetable list", () => {
         expect(realtime.estimated?.toString()).toBe("12:03:00");
         expect(departed).toMatchObject({ estimated: undefined, delay: undefined, departed: true });
         expect(planned).toMatchObject({ estimated: undefined, delay: undefined, departed: false });
+    });
+});
+
+describe("a multi-stop timetable per line", () => {
+    const stop = (id: string, variant: string) => ({
+        id,
+        name: "Piotrkowska",
+        variant,
+        $type: "vnd.cojedzie.stop" as const,
+    });
+
+    it("has a block per line and stop, ordered by symbol, then stop", () => {
+        const departures = [
+            entry("2026-11-13T05:05:00Z", { stop: stop("s3", "03") }),
+            entry("2026-11-13T05:10:00Z", { stop: stop("s1", "01") }),
+            entry("2026-11-13T05:20:00Z", { stop: stop("s3", "03") }),
+            entry("2026-11-13T05:15:00Z", { line: twelve, stop: stop("s1", "01") }),
+        ];
+        const blocks = (of: { line: Line; stop: Departure["stop"] }[]) =>
+            of.map(({ line, stop }) => `${line.symbol} ${stop.variant}`);
+
+        expect(blocks(buildLineTimetables(departures, date, zone))).toEqual(["6 01", "6 03", "12 01"]);
+        expect(blocks(buildLineLists(departures, date, zone))).toEqual(["6 01", "6 03", "12 01"]);
+        expect(buildLineLists(departures, date, zone)[1].entries.map(({ planned }) => planned.minute)).toEqual([5, 20]);
     });
 });
 

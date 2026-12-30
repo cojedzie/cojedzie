@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import TimetableListCombined from "@/components/timetable/TimetableListCombined.vue";
 import { buildTimetableList } from "@/timetable";
-import { date, liveDay, timeZone } from "@/components/timetable/timetable.fixtures";
+import { atTwoStops, date, liveDay, timeZone } from "@/components/timetable/timetable.fixtures";
 
 const global = {
     stubs: {
@@ -48,5 +48,15 @@ describe("TimetableListCombined", () => {
         expect(marked.map(cell => `${cell.find(".planned").text()} ${cell.find(".symbol").text()}`)).toEqual([
             "09:40 6",
         ]);
+    });
+
+    it("names the stop of a run tapped when the timetable is of several stops", () => {
+        const entries = buildTimetableList(atTwoStops(liveDay), date, timeZone);
+        const cell = mount(TimetableListCombined, { props: { entries, showStops: true }, global }).findAll(".cell")[3];
+
+        expect(cell.find(".tooltip").text()).toBe("Łostowice Brama Wyżynna 02");
+        expect(cell.find("button").attributes("aria-label")).toBe(
+            "05:10, linia 6, kierunek Łostowice, przystanek Brama Wyżynna 02",
+        );
     });
 });

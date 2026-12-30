@@ -30,19 +30,22 @@
                 :lists="shown.lists"
                 :nearest="nearest"
                 :line-to="lineTo"
+                :show-stops="showStops"
             />
             <timetable-list-combined
                 v-else-if="shown.kind === 'list-combined'"
                 :entries="shown.entries"
                 :nearest="nearest"
+                :show-stops="showStops"
             />
             <timetable-hours-per-line
                 v-else-if="shown.kind === 'hours-per-line'"
                 :tables="shown.tables"
                 :nearest="nearest"
                 :line-to="lineTo"
+                :show-stops="showStops"
             />
-            <timetable-hours-combined v-else :rows="shown.rows" :nearest="nearest" />
+            <timetable-hours-combined v-else :rows="shown.rows" :nearest="nearest" :show-stops="showStops" />
         </div>
     </ui-section>
 </template>
@@ -89,6 +92,8 @@ const props = defineProps<{
     now?: Temporal.Instant;
     /** Makes the heading of each line's table a link to where this leads (its timetable at the stop) */
     lineTo?: (line: Line, toggle?: boolean) => RouteLocationRaw;
+    /** The timetable is of several stops: the views say which stop each run leaves from */
+    showStops?: boolean;
 }>();
 
 /** The day shown */

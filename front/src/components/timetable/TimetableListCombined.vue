@@ -15,6 +15,7 @@
                 </timetable-entry>
                 <ui-tooltip :triggers="['click']">
                     {{ entry.departure.display }}
+                    <span v-if="showStops" class="stop">{{ stopName(entry.departure.stop) }}</span>
                 </ui-tooltip>
             </button>
         </li>
@@ -22,7 +23,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { TimetableListEntry } from "@/timetable";
+import { stopName, type TimetableListEntry } from "@/timetable";
 import { formatTime } from "@/time";
 import LineSymbol from "@/components/line/LineSymbol.vue";
 import TimetableEntry from "@/components/timetable/TimetableEntry.vue";
@@ -30,16 +31,19 @@ import UiTooltip from "@/components/ui/UiTooltip.vue";
 
 defineOptions({ name: "TimetableListCombined" });
 
-defineProps<{
+const props = defineProps<{
     /** The day's entries of all lines in departure order (`buildTimetableList`) */
     entries: TimetableListEntry[];
     /** The key of the run to scroll to, marked with `data-nearest` */
     nearest?: string;
+    /** Names the stop of each run when it is tapped: the timetable is of several stops */
+    showStops?: boolean;
 }>();
 
-// a cell shows the time and the line; its headsign is in the tooltip on tap, and here for screen readers
+// a cell shows the time and the line; its headsign (and stop) is in the tooltip on tap, and here for screen readers
 const describe = (entry: TimetableListEntry) =>
-    `${formatTime(entry.planned)}, linia ${entry.departure.line.symbol}, kierunek ${entry.departure.display}`;
+    `${formatTime(entry.planned)}, linia ${entry.departure.line.symbol}, kierunek ${entry.departure.display}` +
+    (props.showStops ? `, przystanek ${stopName(entry.departure.stop)}` : "");
 </script>
 
 <style scoped>
@@ -86,5 +90,11 @@ const describe = (entry: TimetableListEntry) =>
 
 .symbol {
     font-size: var(--text-xs);
+}
+
+/* the stop under where the run goes, in a multi-stop timetable */
+.stop {
+    display: block;
+    margin-block-start: --spacing(1);
 }
 </style>

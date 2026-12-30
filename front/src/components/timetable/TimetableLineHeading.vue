@@ -10,18 +10,23 @@
         </h3>
         <!-- where the line goes: its main headsign at the stop -->
         <span class="headsign"><slot /></span>
+        <!-- in a multi-stop timetable, the stop the runs leave from -->
+        <stop-label v-if="stop" :stop="stop" truncate class="stop" />
     </div>
 </template>
 
 <script lang="ts" setup>
 import { type RouteLocationRaw, useRouter } from "vue-router";
-import type { Line } from "@/model";
+import type { Line, Stop } from "@/model";
 import LineSymbol from "@/components/line/LineSymbol.vue";
+import StopLabel from "@/components/stop/StopLabel.vue";
 
 defineOptions({ name: "TimetableLineHeading" });
 
 const props = defineProps<{
     line: Line;
+    /** The stop the line's runs leave from, named when the timetable is of several stops */
+    stop?: Stop;
     /** Makes the line a link to where this leads (its timetable at the stop); with `toggle`, where a shift, ctrl or cmd
      * click leads (the line toggled among the lines shown) */
     lineTo?: (line: Line, toggle?: boolean) => RouteLocationRaw;
@@ -76,9 +81,18 @@ function follow(event: MouseEvent, navigate: (event: MouseEvent) => unknown) {
 }
 
 .headsign {
+    flex: 1;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* the stop at the end of the row, after where the line goes */
+.stop {
+    flex-shrink: 1;
+    min-inline-size: 0;
+    color: var(--color-muted);
+    font-size: var(--text-sm);
 }
 </style>

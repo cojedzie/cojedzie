@@ -1,7 +1,9 @@
 <template>
     <div class="tables">
-        <section v-for="table in tables" :key="table.line.id" class="line">
-            <timetable-line-heading :line="table.line" :line-to="lineTo">{{ table.headsign }}</timetable-line-heading>
+        <section v-for="table in tables" :key="`${table.line.id}/${table.stop?.id}`" class="line">
+            <timetable-line-heading :line="table.line" :stop="showStops ? table.stop : undefined" :line-to="lineTo">{{
+                table.headsign
+            }}</timetable-line-heading>
             <div v-for="row in table.rows" :key="row.hour" class="row">
                 <span class="hour">{{ pad(row.hour) }}</span>
                 <span class="minutes">
@@ -38,6 +40,8 @@ defineProps<{
     nearest?: string;
     /** Makes each line's heading a link to where this leads (its timetable at the stop) */
     lineTo?: (line: Line, toggle?: boolean) => RouteLocationRaw;
+    /** Names the stop of each line's block: the timetable is of several stops */
+    showStops?: boolean;
 }>();
 
 // hours and minutes as a printed timetable writes them: "05", "07"
