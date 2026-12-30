@@ -35,8 +35,9 @@ export type TrailRoute = Pick<RouteLocation, "name" | "params" | "query">;
 export interface CrumbDeclaration {
     /** the crumb's text; without the data it needs, what the crumb is ("Linia") */
     label: (route: TrailRoute, data: TrailData) => string;
-    /** what to show instead of the text once the data is there, e.g. a stop with its code in a badge */
-    content?: (route: TrailRoute, data: TrailData) => CrumbContent | null;
+    /** what to show instead of the text once the data is there, e.g. a stop with its code in a badge: `null` until it
+     * is (the crumb is pending), `undefined` when the route needs none (the text says it all) */
+    content?: (route: TrailRoute, data: TrailData) => CrumbContent | null | undefined;
     /** shown instead of the text when the trail runs out of space, e.g. the section's icon */
     icon?: PredefinedIcon;
     /** the route of the previous crumb, which needn't be the route's parent in the router */
@@ -89,13 +90,13 @@ export function buildTrail(route: TrailRoute, router: Router, data: TrailData): 
             [...record.path.matchAll(/:(\w+)/g)].map(([, param]) => [param, route.params[param]]),
         );
 
-        const content = declaration.content?.(route, data) ?? undefined;
+        const content = declaration.content?.(route, data);
 
         crumbs.unshift({
             label: declaration.label(route, data),
-            content,
+            content: content ?? undefined,
             icon: declaration.icon,
-            pending: !!declaration.content && !content,
+            pending: content === null,
             to: { name, params, query: keep(route.query, declaration.query ?? []) },
             current: crumbs.length === 0,
         });

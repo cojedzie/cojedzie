@@ -11,7 +11,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import("@/pages/TimetablePage.vue"),
         meta: { breadcrumb: { label: () => "Rozkład", icon: "calendar" } },
         // the timetable on a stop, for lines: `/:stop`, `/:stop/lines/8`, `/:stop/lines/2,8`; `lines` shares the
-        // stop's level, its static segment ranks before `:stop` and no stop has the slug `lines` (ADR 0045)
+        // stop's level, its static segment ranks before `:stop` and no stop has the slug `lines` (ADR 0045). Several
+        // stops separated by commas make a multi-stop timetable (`/piotrkowska-01,piotrkowska-03`, #159)
         children: [
             {
                 // the line page alone, on the left: the layout shows it (see `timetableSideLine`), so the route has

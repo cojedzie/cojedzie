@@ -18,7 +18,7 @@
  */
 
 import { clampDate, Temporal } from "@/time";
-import { lineParam, stopParam, type Line, type Stop, type TimetableRange } from "@/model";
+import { isStopParam, lineParam, stopParam, type Line, type Stop, type TimetableRange } from "@/model";
 
 /**
  * The day a timetable page shows, from its `?date=` (Y-m-d), kept to the days the timetable has; without one, or with
@@ -44,14 +44,37 @@ export function timetableDateQuery(date: Temporal.PlainDate, today: Temporal.Pla
  * stop is limited to, separated by commas (`2,11`); none, for all of the stop's lines, on a whole stop.
  */
 export function timetableLinesFromParams(params: { line?: unknown; lines?: unknown }): string[] {
-    const lines = [params.line, params.lines]
-        .flat()
-        .filter((list): list is string => typeof list === "string")
-        .flatMap(list => list.split(","))
-        .map(line => line.trim())
-        .filter(line => line !== "");
+    return splitList([params.line, params.lines].filter((list): list is string => typeof list === "string").join(","));
+}
 
-    return [...new Set(lines)];
+/** The names of a comma-separated list, trimmed, each once */
+function splitList(list: string): string[] {
+    const names = list
+        .split(",")
+        .map(name => name.trim())
+        .filter(name => name !== "");
+
+    return [...new Set(names)];
+}
+
+/**
+ * The stops a timetable is of, from its route's `:stop`: one stop, or several separated by commas
+ * (`piotrkowska-01,piotrkowska-03`), a multi-stop timetable (#159); none on a page without a stop.
+ */
+export function timetableStopsFromParams(params: { stop?: unknown }): string[] {
+    return typeof params.stop === "string" ? splitList(params.stop) : [];
+}
+
+/** How many stops a multi-stop timetable is of, as the breadcrumbs say it: "2 przystanki", "5 przystanków" */
+export function stopsCountLabel(count: number): string {
+    const ones = count % 10;
+    const tens = count % 100;
+
+    if (count === 1) {
+        return "1 przystanek";
+    }
+
+    return ones >= 2 && ones <= 4 && (tens < 12 || tens > 14) ? `${count} przystanki` : `${count} przystanków`;
 }
 
 /**
@@ -70,10 +93,12 @@ export function toggleLine(shown: string[], line: string, order: string[] = []):
 
 /**
  * Where a stop's timetable of the lines is: none, the whole stop (`/:stop`); one or several, the stop limited to them,
- * separated by commas (`/:stop/lines/8`, `/:stop/lines/2,8`), one page whatever their number.
+ * separated by commas (`/:stop/lines/8`, `/:stop/lines/2,8`), one page whatever their number. Several stops are
+ * separated by commas too (`/piotrkowska-01,piotrkowska-03`).
  */
-export function stopLinesRoute(provider: string, stop: string, lines: string[], date?: string) {
+export function stopLinesRoute(provider: string, stops: string | string[], lines: string[], date?: string) {
     const query = date ? { date } : {};
+    const stop = [stops].flat().join(",");
 
     return lines.length === 0
         ? { name: "timetable-stop", params: { provider, stop }, query }
@@ -108,14 +133,21 @@ export function timetableSideLine(
 }
 
 /**
- * The params of a stop page naming the stop as its URLs do (`stopParam`, its slug), the others kept; none when they
- * already do. A page opened by the stop's id is replaced by them.
+ * The params of a stop page naming its stops as its URLs do (`stopParam`, their slugs), the others kept; none when they
+ * already do. A page opened by a stop's id is replaced by them; a stop none of the given ones is stays as it is.
  */
 export function canonicalStopParams<Params extends { stop?: unknown }>(
     params: Params,
-    stop: Pick<Stop, "id" | "slug">,
+    stops: Pick<Stop, "id" | "slug"> | Pick<Stop, "id" | "slug">[],
 ): Params | null {
-    const canonical = stopParam(stop);
+    const given = timetableStopsFromParams(params);
+    const canonical = given
+        .map(param => {
+            const stop = [stops].flat().find(stop => isStopParam(stop, param));
+
+            return stop ? stopParam(stop) : param;
+        })
+        .join(",");
 
     return params.stop === canonical ? null : { ...params, stop: canonical };
 }
@@ -204,38 +236,42 @@ function parseDate(value: unknown): Temporal.PlainDate | undefined {
 /**
  * The canonical path of a timetable page: the stop's (`/:provider/timetable/piotrkowska-02`), the line's
  * (`.../lines/8`), or the line at the stop (`.../piotrkowska-02/lines/8`), named by their current slugs and without the
- * day or track the page was opened on. The search is the provider's `/timetable`.
+ * day or track the page was opened on; several stops separated by commas (`.../piotrkowska-01,piotrkowska-03`). The
+ * search is the provider's `/timetable`.
  */
 export function canonicalTimetablePath(
     provider: string,
-    stop?: Pick<Stop, "id" | "slug"> | null,
+    stop?: Pick<Stop, "id" | "slug"> | Pick<Stop, "id" | "slug">[] | null,
     line?: Pick<Line, "id" | "slug"> | null,
 ): string {
     const base = `/${encodeURIComponent(provider)}/timetable`;
     const segment = (param: string) => encodeURIComponent(param);
+    const stops = [stop ?? []].flat();
 
-    if (stop) {
-        return line
-            ? `${base}/${segment(stopParam(stop))}/lines/${segment(lineParam(line))}`
-            : `${base}/${segment(stopParam(stop))}`;
+    if (stops.length > 0) {
+        const named = stops.map(stop => segment(stopParam(stop))).join(",");
+
+        return line ? `${base}/${named}/lines/${segment(lineParam(line))}` : `${base}/${named}`;
     }
 
     return line ? `${base}/lines/${segment(lineParam(line))}` : base;
 }
 
-/** The document title of a timetable page, naming the stop and/or the line it is about */
+/** The document title of a timetable page, naming the stop or stops and/or the line it is about */
 export function timetableTitle(
-    stop?: Pick<Stop, "name" | "variant"> | null,
+    stop?: Pick<Stop, "name" | "variant"> | Pick<Stop, "name" | "variant">[] | null,
     line?: Pick<Line, "symbol"> | null,
 ): string {
-    const name = stop ? (stop.variant ? `${stop.name} ${stop.variant}` : stop.name) : null;
+    const stops = [stop ?? []].flat();
+    const names = stops.map(stop => (stop.variant ? `${stop.name} ${stop.variant}` : stop.name)).join(", ");
+    const where = stops.length > 1 ? `na przystankach ${names}` : `na przystanku ${names}`;
 
-    if (name && line) {
-        return `Rozkład jazdy linii ${line.symbol} na przystanku ${name} – Co Jedzie?`;
+    if (names && line) {
+        return `Rozkład jazdy linii ${line.symbol} ${where} – Co Jedzie?`;
     }
 
-    if (name) {
-        return `Rozkład jazdy na przystanku ${name} – Co Jedzie?`;
+    if (names) {
+        return `Rozkład jazdy ${where} – Co Jedzie?`;
     }
 
     return line ? `Rozkład jazdy linii ${line.symbol} – Co Jedzie?` : "Rozkłady jazdy – Co Jedzie?";

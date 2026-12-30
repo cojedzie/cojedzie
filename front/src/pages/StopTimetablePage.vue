@@ -3,6 +3,9 @@
         <template v-if="ready">
             <p v-if="!range" class="no-timetable">Ten przewoźnik nie udostępnia rozkładu jazdy.</p>
             <p v-else-if="failed" class="failed">Nie udało się wczytać rozkładu jazdy.</p>
+            <p v-else-if="nothingFound" class="failed">
+                {{ stopNames.length > 1 ? "Nie znaleziono tych przystanków." : "Nie znaleziono przystanku." }}
+            </p>
             <stop-timetable
                 v-else
                 v-model:date="date"
@@ -14,6 +17,7 @@
                 :range="range"
                 :now="seenAt"
                 :line-to="lineAtStop"
+                :show-stops="stopNames.length > 1"
             />
         </template>
     </article>
@@ -41,6 +45,7 @@ import {
     fetchLineDetails,
     fetchStopTracks,
     fetchTimetableDay,
+    isNotFound,
     lineIds,
     linesOfStop,
     lineParams,
@@ -48,6 +53,7 @@ import {
     timetableDateFromQuery,
     timetableDateQuery,
     timetableLinesFromParams,
+    timetableStopsFromParams,
     toggleLine,
     unknownLineParams,
     type FormerLines,
@@ -60,8 +66,14 @@ import StopTimetable from "@/components/timetable/StopTimetable.vue";
 
 defineOptions({ name: "StopTimetablePage" });
 
-/** `stop`: the stop loaded, so the layout can name it; `tracks`: the tracks through it, the lines the layout lists */
-const emit = defineEmits<{ stop: [stop: StopWithDestinations]; tracks: [stop: Stop, tracks: Track[]] }>();
+/**
+ * `stops`: the stops loaded, so the layout can name them, and the params naming none the provider has; `tracks`: the
+ * tracks through them, the lines the layout lists
+ */
+const emit = defineEmits<{
+    stops: [stops: StopWithDestinations[], missing: string[]];
+    tracks: [stops: Stop[], tracks: Track[]];
+}>();
 
 const route = useRoute();
 const router = useRouter();
@@ -70,12 +82,13 @@ const settings = useTimetableSettingsStore();
 const { provider } = storeToRefs(useSelectionStore());
 
 const providerId = computed(() => route.params.provider as string);
-/** The stop as the URL names it: by its slug, or by its id until the page replaces it */
-const stopName = computed(() => route.params.stop as string);
+/** The stops as the URL names them, by their slugs, or by their ids until the page replaces them; several in a
+ * multi-stop timetable */
+const stopNames = computed(() => timetableStopsFromParams(route.params));
 /** The lines shown as the URL names them: the ones a stop's timetable is limited to (`:lines`), or none for all of
  * them */
 const namedLines = computed(() => timetableLinesFromParams(route.params));
-/** The lines of the stop, once its tracks are loaded */
+/** The lines of the stops, once their tracks are loaded */
 const stopLines = computed(() => linesOfStop(tracks.value ?? []).map(({ line }) => line));
 /** The lines the URL names by a slug they had before they were renamed, as the API resolved them */
 const formerLines = shallowRef<FormerLines>({});
@@ -84,12 +97,21 @@ const lines = computed(() => lineParams(namedLines.value, stopLines.value, forme
 /** The ids of the lines shown, which the API is asked for */
 const shownIds = computed(() => lineIds(namedLines.value, stopLines.value, formerLines.value));
 
-// each line's table leads to the stop limited to the line, or toggles it among the lines shown (a shift, ctrl or cmd
+/** The stops as the URLs name them, by their slugs once loaded */
+const stopParams = computed(() =>
+    stopNames.value.map(name => {
+        const found = loaded.value.find(({ stop }) => isStopParam(stop, name));
+
+        return found ? stopParam(found.stop) : name;
+    }),
+);
+
+// each line's table leads to the stops limited to the line, or toggles it among the lines shown (a shift, ctrl or cmd
 // click), on the same day
 const lineAtStop = (line: Line, toggle = false): RouteLocationRaw =>
     stopLinesRoute(
         providerId.value,
-        stop.value ? stopParam(stop.value) : stopName.value,
+        stopParams.value,
         toggle ? toggleLine(lines.value, lineParam(line), stopLines.value.map(lineParam)) : [lineParam(line)],
         typeof route.query.date === "string" ? route.query.date : undefined,
     );
@@ -114,47 +136,71 @@ const view = computed({
     set: view => settings.update({ view }),
 });
 
-const stop = shallowRef<StopWithDestinations | null>(null);
-const tracks = shallowRef<Track[] | null>(null);
+type LoadedStop = { stop: StopWithDestinations; tracks: Track[] };
 
-/** The stop's id, once it is loaded */
-const stopId = computed(() => stop.value?.id);
+/** The stops found, each with its tracks, in the URL's order; empty until they are loaded */
+const loaded = shallowRef<LoadedStop[]>([]);
+/** The tracks through the stops, once they are loaded */
+const tracks = shallowRef<Track[] | null>(null);
+/** The params naming no stop of the provider's; the others are shown */
+const missing = shallowRef<string[]>([]);
+
+/** The stops or the day failed to load */
+const failed = ref(false);
+/** None of the stops the URL names is the provider's */
+const nothingFound = computed(() => tracks.value !== null && loaded.value.length === 0);
+
+/** The stops' ids, once they are loaded */
+const stopIds = computed(() => loaded.value.map(({ stop }) => stop.id).join(","));
 
 watch(
-    [stopName, ready],
-    async ([name, ready], _, onCleanup) => {
-        // the URL naming the stop loaded by its slug instead of its id is the same page
-        if (stop.value && isStopParam(stop.value, name)) {
-            nameBySlug(stop.value);
+    [() => stopNames.value.join(","), ready],
+    async ([, ready], _, onCleanup) => {
+        const names = stopNames.value;
+
+        // the URL naming the stops loaded by their slugs instead of their ids is the same page
+        if (
+            tracks.value &&
+            names.length === loaded.value.length + missing.value.length &&
+            names.every(
+                name => missing.value.includes(name) || loaded.value.some(({ stop }) => isStopParam(stop, name)),
+            )
+        ) {
+            nameBySlug();
             return;
         }
 
         let current = true;
         onCleanup(() => (current = false));
 
-        stop.value = null;
+        // a stop added to the ones shown keeps what was loaded of the others
+        const before = loaded.value;
         tracks.value = null;
+        failed.value = false;
 
         if (!ready) {
+            loaded.value = [];
             return;
         }
 
-        // the header lists only the main destinations, like the stop lists; 1.4 takes the stop's slug, a former one, or
-        // its id
-        const details = await api.get("v1_stop_details", {
-            version: "^1.4",
-            params: { stop: name },
-            query: { destinations: "main" },
-        });
-        const loaded = details.data as StopWithDestinations;
-
-        if (!current) {
+        let found: (LoadedStop | null)[];
+        try {
+            found = await Promise.all(
+                names.map(name => before.find(({ stop }) => isStopParam(stop, name)) ?? fetchStop(name)),
+            );
+        } catch (error) {
+            if (current) {
+                console.error("Failed to fetch the stops", error);
+                loaded.value = [];
+                failed.value = true;
+            }
             return;
         }
 
-        const stopTracks = await fetchStopTracks(api, loaded.id);
+        const stops = found.filter((stop): stop is LoadedStop => stop !== null);
+        const stopTracks = uniqueTracks(stops.flatMap(({ tracks }) => tracks));
         const known = linesOfStop(stopTracks).map(({ line }) => line);
-        // lines named by none of the stop's lines' slugs or ids may be named by a slug they had before
+        // lines named by none of the stops' lines' slugs or ids may be named by a slug they had before
         const former = await fetchFormerLines(unknownLineParams(namedLines.value, known));
 
         if (!current) {
@@ -162,14 +208,50 @@ watch(
         }
 
         formerLines.value = former;
-        stop.value = loaded;
+        loaded.value = stops;
+        missing.value = names.filter((_, index) => found[index] === null);
         tracks.value = stopTracks;
-        emit("stop", loaded);
-        emit("tracks", loaded, stopTracks);
-        nameBySlug(loaded);
+        emit(
+            "stops",
+            stops.map(({ stop }) => stop),
+            missing.value,
+        );
+        emit(
+            "tracks",
+            stops.map(({ stop }) => stop),
+            stopTracks,
+        );
+        nameBySlug();
     },
     { immediate: true },
 );
+
+/** A stop with the tracks through it, `null` when the provider has no such stop */
+async function fetchStop(name: string): Promise<LoadedStop | null> {
+    try {
+        // the header lists only the main destinations, like the stop lists; 1.4 takes the stop's slug, a former one,
+        // or its id
+        const details = await api.get("v1_stop_details", {
+            version: "^1.4",
+            params: { stop: name },
+            query: { destinations: "main" },
+        });
+        const stop = details.data as StopWithDestinations;
+
+        return { stop, tracks: await fetchStopTracks(api, stop.id) };
+    } catch (error) {
+        if (isNotFound(error)) {
+            return null;
+        }
+
+        throw error;
+    }
+}
+
+/** The tracks, each once: two stops of a combination are often on the same track */
+function uniqueTracks(tracks: Track[]): Track[] {
+    return [...new Map(tracks.map(track => [track.id, track])).values()];
+}
 
 /**
  * The lines the params name by a slug they had before they were renamed, as the API resolves them. A param the API
@@ -182,11 +264,14 @@ async function fetchFormerLines(params: string[]): Promise<FormerLines> {
 }
 
 /**
- * A stop or lines opened by their ids (a link from a node without slugs, an old bookmark) or by slugs they had before
+ * Stops or lines opened by their ids (a link from a node without slugs, an old bookmark) or by slugs they had before
  * they were renamed get their slug URL in place of it
  */
-function nameBySlug(loaded: Stop) {
-    const stopped = canonicalStopParams(route.params, loaded);
+function nameBySlug() {
+    const stopped = canonicalStopParams(
+        route.params,
+        loaded.value.map(({ stop }) => stop),
+    );
     const lined = canonicalLineParams(stopped ?? route.params, stopLines.value, formerLines.value);
     const params = lined ?? stopped;
 
@@ -199,21 +284,20 @@ function nameBySlug(loaded: Stop) {
 const departures = shallowRef<Departure[]>([]);
 /** A day is being fetched */
 const loading = ref(true);
-const failed = ref(false);
 /** When the day shown was fetched, only when it is today: the timetable scrolls to that time */
 const seenAt = shallowRef<Temporal.Instant | undefined>();
 
 // dates, ranges and lists of lines are new objects whenever the route or the provider's details change, only another
 // day or other lines refetch
 watch(
-    [stopId, () => shownIds.value.join(","), () => date.value.toString(), tracks, () => range.value !== null],
-    async ([stop, shownLines, day, tracks, hasTimetable], _, onCleanup) => {
+    [stopIds, () => shownIds.value.join(","), () => date.value.toString(), tracks, () => range.value !== null],
+    async ([stops, shownLines, day, tracks, hasTimetable], _, onCleanup) => {
         let current = true;
         onCleanup(() => (current = false));
 
         loading.value = true;
 
-        if (!tracks || !hasTimetable) {
+        if (!tracks || !hasTimetable || stops === "") {
             return;
         }
 
@@ -221,8 +305,9 @@ watch(
             const shown = Temporal.PlainDate.from(day);
             const entries = await fetchTimetableDay(
                 api,
-                { stop, lines: shownLines ? shownLines.split(",") : [], date: shown },
+                { stop: stops.split(","), lines: shownLines ? shownLines.split(",") : [], date: shown },
                 tracks,
+                loaded.value.map(({ stop }) => stop),
             );
 
             if (current) {

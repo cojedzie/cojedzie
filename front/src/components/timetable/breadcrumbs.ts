@@ -19,6 +19,7 @@
 
 import type { CrumbDeclaration, TrailData, TrailRoute } from "@/breadcrumbs";
 import { isLineParam, isStopParam } from "@/model";
+import { stopsCountLabel, timetableStopsFromParams } from "@/timetable/page";
 import StopLabel from "@/components/stop/StopLabel.vue";
 import LineCrumb from "@/components/timetable/LineCrumb.vue";
 
@@ -29,13 +30,32 @@ const loadedStop = (route: TrailRoute, { stop }: TrailData) =>
 const loadedLine = (route: TrailRoute, { line }: TrailData) =>
     line && isLineParam(line, route.params.line) ? line : null;
 
-/** A stop as riders tell it apart: its name and its code in a badge ("Brama Wyżynna 01" as text) */
+/** Several stops in a multi-stop timetable, known from the URL alone */
+const stopsCount = (route: TrailRoute) => {
+    const count = timetableStopsFromParams(route.params).length;
+    return count > 1 ? count : null;
+};
+
+/**
+ * A stop as riders tell it apart: its name and its code in a badge ("Brama Wyżynna 01" as text); several stops by
+ * their number ("2 przystanki")
+ */
 export const stopCrumb: CrumbDeclaration = {
     label: (route, data) => {
+        const count = stopsCount(route);
         const stop = loadedStop(route, data);
+
+        if (count) {
+            return stopsCountLabel(count);
+        }
+
         return stop ? [stop.name, stop.variant].filter(Boolean).join(" ") : "Przystanek";
     },
     content: (route, data) => {
+        if (stopsCount(route)) {
+            return undefined;
+        }
+
         const stop = loadedStop(route, data);
         return stop && { component: StopLabel, props: { stop, truncate: true } };
     },
