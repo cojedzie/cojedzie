@@ -1,5 +1,10 @@
 <template>
-    <ui-toggle-group v-model="track" :options="directions" label="Kierunek">
+    <ui-toggle-group v-model="track" :options="directions" label="Kierunek" wrap>
+        <!-- "[2] Jelitkowo", as on the vehicles and at stops: the symbol tells it is where the line goes -->
+        <template #option="{ option }">
+            <line-symbol :line="option.value.line" simple filled class="symbol" />
+            <span class="caption">{{ option.label }}</span>
+        </template>
         <template v-if="side.length > 0" #after>
             <button
                 ref="more"
@@ -45,6 +50,7 @@ import type { Track } from "@/model";
 import { trackDestination, trackEndsLabel } from "@/timetable";
 import { usePopupFocus } from "@/composables/usePopupFocus";
 import type { UiToggleGroupOption } from "@/components/ui/UiToggleGroup.vue";
+import LineSymbol from "@/components/line/LineSymbol.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
 import UiIcon from "@/components/ui/UiIcon.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
@@ -52,7 +58,8 @@ import UiMenuItem from "@/components/ui/UiMenuItem.vue";
 import UiToggleGroup from "@/components/ui/UiToggleGroup.vue";
 import UiTooltip from "@/components/ui/UiTooltip.vue";
 
-// a line's direction as riders pick it: its main tracks side by side, named by where they go; the side tracks (shortened
+// a line's direction as riders pick it: its main tracks side by side, each the line's symbol and where it goes, a long
+// name wrapping rather than cut; the side tracks (shortened
 // or otherwise different runs, ADR 0031) are folded into a menu after them, as they are seldom wanted
 defineOptions({ name: "TrackDirectionSwitch" });
 
@@ -103,6 +110,10 @@ function pick(track: Track) {
 
 <style scoped>
 @reference "@styles/tailwind.css";
+
+.symbol {
+    flex: none;
+}
 
 .more {
     @apply ui-control-segment;

@@ -44,5 +44,8 @@ export const MenuOpen: Story = {
 /** Only main tracks: no menu */
 export const TwoMainTracks: Story = { render, args: { tracks: tracks.bus } };
 
-/** On a narrow phone the directions shorten, the menu stays in the row */
+/** On a narrow phone long names wrap inside their option, both as tall as the taller one; the menu stays in the row */
 export const Narrow: Story = { render, args: { width: 280 } };
+
+/** Line 106 on a 390px phone: Muzeum Westerplatte and Terminal Promowy wrap, nothing is cut */
+export const LongNames: Story = { render, args: { tracks: tracks.long, width: 358 } };

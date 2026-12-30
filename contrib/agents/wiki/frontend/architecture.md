@@ -120,10 +120,12 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   `between(departures, "09:00", "10:30")` and `ofLine(departures, line)` cut the slices.
 - `components/track/` — tracks. `TrackPicker` (departure filters) shows each track's description and stops. The line
   page has its own two, thin over `src/timetable`: `TrackDirectionSwitch` (`v-model` track), a `UiToggleGroup`
-  "Kierunek" of the line's **main** tracks named by their destination (`trackEndsLabel`, origin → destination, for main
-  tracks sharing one), and in its `after` slot a "⋮" button (`overflow` icon) opening a `UiMenu` of the side tracks
-  (and those without a kind), each `trackEndsLabel`, the chosen one `aria-current`. The button is there only when the
-  line has side tracks; with one chosen no segment is pressed, and the button is filled like a pressed one and named
+  "Kierunek" of the line's **main** tracks, each the line's `LineSymbol` (`simple filled`, so it reads on the pressed
+  fill too) and their destination (`trackEndsLabel`, origin → destination, for main tracks sharing one), as on the
+  vehicles: the symbol is what tells riders the options are where the line goes, there is no visible label. It is a
+  `wrap` group, a long name wraps rather than being cut (line 106 on a 390px phone). In its `after` slot a "⋮" button
+  (`overflow` icon) opens a `UiMenu` of the side tracks (and those without a kind), each `trackEndsLabel`, the chosen
+  one `aria-current`. The button is there only when the line has side tracks; with one chosen no segment is pressed, and the button is filled like a pressed one and named
   "Inne przebiegi: <track>". Like `UiSectionSettings`, opening the menu focuses its first item and Escape returns to
   the button. It has two roots (the menu is teleported), so the page places it in a box of its own;
   `TrackStopRail` (`track`, `current` stop id), the stops on a vertical line in `var(--color-line-<type>)` with a dot

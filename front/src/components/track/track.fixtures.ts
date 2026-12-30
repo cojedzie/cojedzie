@@ -41,6 +41,9 @@ const stops = {
     jelitkowo: stop("jelitkowo", "Jelitkowo"),
     oliwaPkp: stop("oliwa-pkp", "Oliwa PKP", "02"),
     zabianka: stop("zabianka", "Żabianka SKM"),
+    westerplatte: stop("westerplatte", "Muzeum Westerplatte"),
+    nowyPort: stop("nowy-port", "Nowy Port Zajezdnia"),
+    terminal: stop("terminal", "Terminal Promowy"),
 };
 
 const track = (id: string, line: Line, kind: Track["kind"], route: Stop[]): Track => ({
@@ -55,8 +58,10 @@ const track = (id: string, line: Line, kind: Track["kind"], route: Stop[]): Trac
 
 const six = line("l6", "6", "tram");
 const bus = line("l111", "111", "bus");
+const port = line("l106", "106", "bus");
 
-const { lostowice, brama, dworzec, wrzeszcz, oliwa, jelitkowo, oliwaPkp, zabianka } = stops;
+const { lostowice, brama, dworzec, wrzeszcz, oliwa, jelitkowo, oliwaPkp, zabianka, westerplatte, nowyPort, terminal } =
+    stops;
 
 export const tracks = {
     /** The tram's main tracks in both directions, and runs shortened to Zajezdnia Wrzeszcz and to Dworzec Główny */
@@ -69,5 +74,11 @@ export const tracks = {
     bus: [
         track("t111-out", bus, "main", [oliwaPkp, oliwa, zabianka]),
         track("t111-in", bus, "main", [zabianka, oliwa, oliwaPkp]),
+    ],
+    /** Line 106, whose ends have long names */
+    long: [
+        track("t106-out", port, "main", [westerplatte, nowyPort, terminal]),
+        track("t106-in", port, "main", [terminal, nowyPort, westerplatte]),
+        track("t106-short", port, "side", [westerplatte, nowyPort]),
     ],
 };
