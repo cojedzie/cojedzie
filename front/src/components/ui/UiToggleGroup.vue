@@ -1,11 +1,5 @@
 <template>
-    <div
-        ref="group"
-        class="toggle-group"
-        :class="[variant, size, animated && 'animated']"
-        role="group"
-        :aria-label="label"
-    >
+    <div ref="group" class="toggle-group" :class="[variant, size, { animated, wrap }]" role="group" :aria-label="label">
         <div v-if="thumb" class="thumb" :style="thumb" aria-hidden="true" />
         <button
             v-for="option in options"
@@ -17,8 +11,10 @@
             :aria-pressed="option.value === modelValue ? 'true' : 'false'"
             @click="modelValue = option.value"
         >
-            <ui-icon v-if="option.icon" :icon="option.icon" />
-            <span class="caption">{{ option.label }}</span>
+            <slot name="option" :option="option" :selected="option.value === modelValue">
+                <ui-icon v-if="option.icon" :icon="option.icon" />
+                <span class="caption">{{ option.label }}</span>
+            </slot>
         </button>
         <slot name="after" />
     </div>
@@ -34,8 +30,15 @@ export type UiToggleGroupOption<T> = { value: T; label: string; icon?: Predefine
 
 defineOptions({ name: "UiToggleGroup" });
 
-/** `after`: more of the group after its options, e.g. a menu of the choices that don't fit; a `ui-control-segment` */
-defineSlots<{ after?: () => unknown }>();
+/**
+ * `option`: what an option shows instead of its icon and label, e.g. a line's symbol before it; put the text in a
+ * `.caption` so it is cut or wrapped like the label. `after`: more of the group after its options, e.g. a menu of the
+ * choices that don't fit; a `ui-control-segment`
+ */
+defineSlots<{
+    option?: (props: { option: UiToggleGroupOption<T>; selected: boolean }) => unknown;
+    after?: () => unknown;
+}>();
 
 const props = withDefaults(
     defineProps<{
@@ -45,6 +48,8 @@ const props = withDefaults(
         /** `primary` fills the selected option with the blue gradient, `normal` with black */
         variant?: "normal" | "primary";
         size?: "small" | "normal" | "large";
+        /** Long labels wrap onto more lines instead of being cut, the options as tall as the tallest */
+        wrap?: boolean;
     }>(),
     { variant: "normal", size: "normal" },
 );
@@ -150,10 +155,26 @@ useResizeObserver(group, () => {
         }
     }
 
-    & .caption {
+    /* deep: a caption may come from the `option` slot */
+    & :deep(.caption) {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    /* the buttons stretch to the row's height, so a wrapped label makes every option taller, not just its own */
+    &.wrap .option {
+        /* the options share the row evenly: sized by their labels, a long one would squeeze the other into breaking
+           its words */
+        flex: 1 1 0;
+        padding-block: --spacing(1);
+    }
+
+    /* deep, as above: the `option` slot's caption wraps too */
+    &.wrap :deep(.caption) {
+        /* a word longer than the option breaks too, nothing is cut */
+        overflow-wrap: break-word;
+        white-space: normal;
     }
 }
 </style>
