@@ -41,8 +41,14 @@ import TrackStopRail from "@/components/track/TrackStopRail.vue";
 import UiIcon from "@/components/ui/UiIcon.vue";
 
 // a line's route: its tracks to pick from and the stops of the one picked, each opening the line's timetable there;
-// the side view of a line and of a line at a stop, so it stays next to the stop opened
+// the side column of a line's page and of the stops opened from it, so it stays next to them
 defineOptions({ name: "TimetableLinePage" });
+
+const props = defineProps<{
+    /** The line shown, named as URLs name lines (its slug, an id or a former slug): the layout's, which on a stop can
+     * be another than the lines the stop shows */
+    line: string;
+}>();
 
 /** `line`: the line loaded, so the layout can name it */
 const emit = defineEmits<{ line: [line: Line] }>();
@@ -52,7 +58,7 @@ const router = useRouter();
 const { provider } = storeToRefs(useSelectionStore());
 
 const providerId = computed(() => route.params.provider as string);
-const lineId = computed(() => route.params.line as string | undefined);
+const lineId = computed(() => props.line);
 const stopId = computed(() => route.params.stop as string | undefined);
 
 // the provider's details are loaded by the timetable's layout, nothing is asked of the API before they are
@@ -116,10 +122,14 @@ watch(
 );
 
 /**
- * A line opened by its id (a link from a node without slugs, an old bookmark) or a slug it had before it was renamed
- * gets its slug URL in place of it
+ * A line's page opened by its id (a link from a node without slugs, an old bookmark) or a slug it had before it was
+ * renamed gets its slug URL in place of it; on a stop the stop's page names its lines
  */
 function nameBySlug(loaded: Line, named: string) {
+    if (route.name !== "timetable-line") {
+        return;
+    }
+
     const params = canonicalLineParams(route.params, [loaded], { [named]: loaded });
 
     if (params) {

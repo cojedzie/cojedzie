@@ -26,12 +26,8 @@ describe("timetable breadcrumbs", () => {
         expect(labels("/trojmiasto/timetable/lines/l8", { line })).toEqual(["Rozkład", "Linia 8"]);
     });
 
-    it("a line at a stop is under the line's page, although the router has them side by side", () => {
-        expect(labels("/trojmiasto/timetable/s1/lines/l8", { line, stop })).toEqual([
-            "Rozkład",
-            "Linia 8",
-            "Brama Wyżynna 01",
-        ]);
+    it("a stop limited to one line is under the section, like several lines and the whole stop", () => {
+        expect(labels("/trojmiasto/timetable/s1/lines/l8", { line, stop })).toEqual(["Rozkład", "Brama Wyżynna 01"]);
     });
 
     it("a stop limited to several lines is under the section, like the whole stop", () => {
@@ -52,31 +48,29 @@ describe("timetable breadcrumbs", () => {
     });
 
     it("says what a crumb is until its line or stop is loaded", () => {
-        expect(labels("/trojmiasto/timetable/s1/lines/l8")).toEqual(["Rozkład", "Linia", "Przystanek"]);
+        expect(labels("/trojmiasto/timetable/lines/l8")).toEqual(["Rozkład", "Linia"]);
+        expect(labels("/trojmiasto/timetable/s1/lines/l8")).toEqual(["Rozkład", "Przystanek"]);
     });
 
     it("never names a line or stop of another route", () => {
-        expect(labels("/trojmiasto/timetable/s2/lines/l10", { line, stop })).toEqual([
-            "Rozkład",
-            "Linia",
-            "Przystanek",
-        ]);
+        expect(labels("/trojmiasto/timetable/lines/l10", { line, stop })).toEqual(["Rozkład", "Linia"]);
+        expect(labels("/trojmiasto/timetable/s2/lines/l8", { line, stop })).toEqual(["Rozkład", "Przystanek"]);
     });
 
     it("shows a loaded line and stop as themselves, never one of another route", () => {
         const loaded = trail("/trojmiasto/timetable/s1/lines/l8", { line, stop });
-        expect(loaded.map(({ content }) => content?.props)).toEqual([undefined, { line }, { stop, truncate: true }]);
+        expect(loaded.map(({ content }) => content?.props)).toEqual([undefined, { stop, truncate: true }]);
 
-        const other = trail("/trojmiasto/timetable/s2/lines/l10", { line, stop });
-        expect(other.map(({ content }) => content)).toEqual([undefined, undefined, undefined]);
+        const other = trail("/trojmiasto/timetable/s2/lines/l8", { line, stop });
+        expect(other.map(({ content }) => content)).toEqual([undefined, undefined]);
     });
 
     it("marks a crumb pending until its line or stop is loaded", () => {
-        const loading = trail("/trojmiasto/timetable/s1/lines/l8");
-        expect(loading.map(({ pending }) => pending)).toEqual([false, true, true]);
-
-        const loaded = trail("/trojmiasto/timetable/s1/lines/l8", { line, stop });
-        expect(loaded.map(({ pending }) => pending)).toEqual([false, false, false]);
+        expect(trail("/trojmiasto/timetable/s1/lines/l8").map(({ pending }) => pending)).toEqual([false, true]);
+        expect(trail("/trojmiasto/timetable/s1/lines/l8", { stop }).map(({ pending }) => pending)).toEqual([
+            false,
+            false,
+        ]);
     });
 
     it("gives the section's crumb the section's icon, to show when space runs out", () => {
@@ -84,19 +78,14 @@ describe("timetable breadcrumbs", () => {
     });
 
     it("links every crumb but the current one, which is the last", () => {
-        const crumbs = trail("/trojmiasto/timetable/s1/lines/l8", { line, stop });
+        const crumbs = trail("/trojmiasto/timetable/s1/lines/l8", { stop });
 
-        expect(crumbs.map(({ current }) => current)).toEqual([false, false, true]);
+        expect(crumbs.map(({ current }) => current)).toEqual([false, true]);
         expect(crumbs[0].to).toEqual({ name: "timetable", params: { provider: "trojmiasto" }, query: {} });
-        expect(crumbs[1].to).toEqual({
-            name: "timetable-line",
-            params: { provider: "trojmiasto", line: "l8" },
-            query: {},
-        });
     });
 
-    it("keeps the track up to the line's page, but not the date", () => {
-        const [root, onLine] = trail("/trojmiasto/timetable/s1/lines/l8?track=t1&date=2026-11-07");
+    it("keeps the track on the line's page, but not the date", () => {
+        const [root, onLine] = trail("/trojmiasto/timetable/lines/l8?track=t1&date=2026-11-07", { line });
 
         expect(root.to).toMatchObject({ query: {} });
         expect(onLine.to).toMatchObject({ query: { track: "t1" } });

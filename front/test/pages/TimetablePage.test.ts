@@ -69,6 +69,8 @@ const stubs = {
     UiTooltip: true,
     UiDialog,
     teleport: true,
+    // the layout shows the line page on the left, for the line it is given
+    TimetableLinePage: { props: ["line"], template: "<p class='line-page'>{{ line }}</p>" },
     StopPickerEntry: {
         props: ["stop"],
         template: '<div class="entry"><slot name="primary-action" />{{ stop.name }} {{ stop.variant }}</div>',
@@ -87,12 +89,7 @@ const routes = [
                 component: { template: "<p class='stop-page'>{{ $route.params.stop }}</p>" },
             },
             {
-                path: ":stop/lines/:line([^,/]+)",
-                name: "timetable-stop-line",
-                component: { template: "<p class='stop-page'>{{ $route.params.stop }}</p>" },
-            },
-            {
-                path: ":stop/lines/:lines([^/]*,[^/]*)",
+                path: ":stop/lines/:lines",
                 name: "timetable-stop-lines",
                 component: { template: "<p class='stop-page'>{{ $route.params.stop }}</p>" },
             },
@@ -100,11 +97,7 @@ const routes = [
     },
 ];
 
-const linePage = {
-    path: "lines/:line",
-    name: "timetable-line",
-    component: { template: "<p class='line-page'>{{ $route.params.line }}</p>" },
-};
+const linePage = { path: "lines/:line", name: "timetable-line", components: {} };
 
 /** The routes once the line page (#157) exists */
 const routesWithLinePage = [{ ...routes[0], children: [...routes[0].children, linePage] }];
@@ -113,6 +106,7 @@ async function mountSection(
     path = "/trojmiasto/timetable",
     recent: ReturnType<typeof stop>[] = [],
     withRoutes: typeof routes = routes,
+    withStubs: Record<string, unknown> = {},
 ) {
     const pinia = createPinia();
     setActivePinia(pinia);
@@ -124,7 +118,12 @@ async function mountSection(
     await router.push(path);
     await router.isReady();
 
-    const wrapper = mount({ template: "<router-view />" }, { global: { plugins: [pinia, router], stubs } });
+    const wrapper = mount(
+        { template: "<router-view />" },
+        {
+            global: { plugins: [pinia, router], stubs: { ...stubs, ...withStubs } },
+        },
+    );
     await flushPromises();
 
     return { wrapper, router, history: useHistoryStore() };
@@ -303,8 +302,10 @@ describe("TimetablePage's search", () => {
         expect(links.map(link => link.attributes("aria-current"))).toEqual([undefined, "page", undefined]);
     });
 
-    it("marks the open stop current in the recent stops, also at a line's stop", async () => {
-        const { wrapper } = await mountSection("/trojmiasto/timetable/s1/lines/l1", [bramka, bramaUp]);
+    it("marks the open stop current in the recent stops, also on a stop limited to lines", async () => {
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable", [bramka, bramaUp]);
+        await router.push("/trojmiasto/timetable/s1/lines/l1");
+        await flushPromises();
 
         const links = wrapper.findAll("section[aria-label='Ostatnio wybierane'] .entry a");
         expect(links.map(link => link.attributes("href"))).toEqual([
@@ -449,7 +450,9 @@ describe("TimetablePage's header", () => {
             },
         });
 
-    const linePage = reporting("line", line("l8", "8", "tram"));
+    /** The line page the layout shows on the left, reporting line 8 */
+    const linePage = { ...reporting("line", line("l8", "8", "tram")), props: ["line"] };
+    const pages = { TimetableLinePage: linePage };
 
     const towards = (name: string, ...lines: object[]) => ({ stop: stop(`to-${name}`, name, "01"), lines });
     /** Where the stops' lines go from them */
@@ -506,10 +509,7 @@ describe("TimetablePage's header", () => {
             children: section.children!.map(child => ({
                 ...child,
                 component: undefined,
-                components: {
-                    ...(child.name !== "timetable-line" && { default: stopPage }),
-                    ...(child.components?.side && { side: linePage }),
-                },
+                components: child.name === "timetable-line" ? {} : { default: stopPage },
             })),
         },
     ] as RouteRecordRaw[];
@@ -531,7 +531,7 @@ describe("TimetablePage's header", () => {
     };
 
     it("keeps naming the open stop while the next one loads, instead of flashing a placeholder", async () => {
-        const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes);
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes, pages);
         load();
         await flushPromises();
         expect(currentCrumb(wrapper)).toBe("s1");
@@ -548,7 +548,7 @@ describe("TimetablePage's header", () => {
 
     it("says what the crumb is when the next stop doesn't arrive within a second", async () => {
         vi.useFakeTimers();
-        const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes);
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes, pages);
         load();
         await flushPromises();
 
@@ -561,82 +561,171 @@ describe("TimetablePage's header", () => {
     });
 
     it("names a deep-linked line and stop once their pages load them", async () => {
-        const { wrapper } = await mountSection("/trojmiasto/timetable/s1/lines/l8?track=t1", [], routes);
+        const onLine = await mountSection("/trojmiasto/timetable/lines/l8?track=t1", [], routes, pages);
+        const atStop = await mountSection("/trojmiasto/timetable/s1/lines/l8?track=t1", [], routes, pages);
 
-        expect(crumbs(wrapper)).toEqual(["Rozkład", "Linia", "Przystanek"]);
+        expect(crumbs(onLine.wrapper)).toEqual(["Rozkład", "Linia"]);
+        expect(crumbs(atStop.wrapper)).toEqual(["Rozkład", "Przystanek"]);
 
         load();
         await flushPromises();
 
-        const nav = wrapper.find("nav[aria-label=Ścieżka]");
-        const [root, onLine] = nav.findAll("a");
-        expect([root, onLine].map(link => link.attributes("href"))).toEqual([
-            "/trojmiasto/timetable",
-            "/trojmiasto/timetable/lines/l8?track=t1",
-        ]);
-        // the line as the word and its symbol, named in full for screen readers; the stop with its code in a badge
-        expect(onLine.attributes("aria-label")).toBe("Linia 8");
-        expect(onLine.findComponent({ name: "LineSymbol" }).props("line")).toMatchObject({ id: "l8" });
-        expect(onLine.text()).toMatch(/^Linia\s/);
+        // the line as the word and its symbol
+        const line = onLine.wrapper.find("nav[aria-label=Ścieżka] [aria-current=page]");
+        expect(line.findComponent({ name: "LineSymbol" }).props("line")).toMatchObject({ id: "l8" });
+        expect(line.text()).toMatch(/^Linia\s/);
+
+        // a stop limited to a line is under the section, as for any lines; the stop with its code in a badge
+        const nav = atStop.wrapper.find("nav[aria-label=Ścieżka]");
+        expect(nav.findAll("a").map(link => link.attributes("href"))).toEqual(["/trojmiasto/timetable"]);
         const current = nav.find("[aria-current=page]");
         expect(current.findComponent({ name: "StopLabel" }).props("stop")).toMatchObject({ id: "s1", variant: "01" });
     });
 
     type Wrapper = Awaited<ReturnType<typeof mountSection>>["wrapper"];
 
-    /** The page's heading: the stop or line it names, or its text while it names none */
+    /** The page's heading and the lines or line it names */
     const heading = (wrapper: Wrapper) => {
         const h1 = wrapper.find("h1");
-        const stop = h1.findComponent({ name: "StopLabel" });
-        const line = h1.findComponent({ name: "LineSymbol" });
+        const lines = h1.findAllComponents({ name: "LineSymbol" }).map(symbol => symbol.props("line").id);
 
-        return [h1.text(), stop.exists() ? stop.props("stop").id : line.exists() ? line.props("line").id : null];
+        return [h1.text().replace(/\s+/g, " "), lines];
     };
+    /** The stops under the heading, by the ids their labels show */
+    const stops = (wrapper: Wrapper) =>
+        wrapper
+            .findAll("header section[aria-labelledby=timetable-stops]")
+            .flatMap(section => section.findAllComponents({ name: "StopLabel" }))
+            .map(label => label.props("stop").id);
 
-    it("heads the search, a stop by its name, a line by the line, and a line at a stop by both", async () => {
+    it("heads the search, a line by the line, and a stop by the lines shown, the stop under it", async () => {
         load();
-        const { wrapper, router } = await mountSection("/trojmiasto/timetable", [], routes);
-        expect(heading(wrapper)).toEqual(["Rozkłady jazdy", null]);
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable", [], routes, pages);
+        expect(heading(wrapper)).toEqual(["Rozkłady jazdy", []]);
 
         await router.push("/trojmiasto/timetable/s1");
         await flushPromises();
-        expect(heading(wrapper)).toEqual([expect.stringMatching(/^Rozkład na Brama Wyżynna/), "s1"]);
+        expect(heading(wrapper)).toEqual([expect.stringMatching(/^Rozkład dla wszystkich linii/), []]);
+        expect(stops(wrapper)).toEqual(["s1"]);
 
         await router.push("/trojmiasto/timetable/lines/l8");
         await flushPromises();
-        expect(heading(wrapper)).toEqual([expect.stringMatching(/^Rozkład linii/), "l8"]);
+        expect(heading(wrapper)).toEqual([expect.stringMatching(/^Rozkład linii/), ["l8"]]);
+        expect(stops(wrapper)).toEqual([]);
 
         await router.push("/trojmiasto/timetable/s1/lines/l8");
         await flushPromises();
-        const h1 = wrapper.find("h1");
-        expect(h1.text()).toMatch(/^Rozkład na Brama Wyżynna\s*01 dla\s+8/);
-        expect(h1.findComponent({ name: "StopLabel" }).props("stop")).toMatchObject({ id: "s1" });
-        expect(h1.findComponent({ name: "LineSymbol" }).props("line")).toMatchObject({ id: "l8" });
+        expect(heading(wrapper)).toEqual([expect.stringMatching(/^Rozkład dla 8/), ["l8"]]);
+        expect(stops(wrapper)).toEqual(["s1"]);
     });
 
-    it("lists a stop's directions under its name, with or without a line", async () => {
+    it("keeps the side, the crumbs and the controls in the same shape from one line to two and back", async () => {
         load();
-        const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes);
-        const directions = () => wrapper.find("header h1 + .stop-destinations");
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/lines/l8", [], routes, pages);
+        await router.push("/trojmiasto/timetable/s1/lines/l8");
+        await flushPromises();
 
-        expect(
-            directions()
+        const shape = () => ({
+            side: wrapper.findComponent(linePage).exists(),
+            search: wrapper.findComponent({ name: "TimetableStartPage" }).exists(),
+            crumbs: crumbs(wrapper),
+            heading: wrapper
+                .find("h1")
+                .text()
+                .replace(/\s+/g, " ")
+                .replace(/ [\d ]+$/, ""),
+            picker: wrapper.find("h1 button[aria-haspopup=dialog]").exists(),
+            stops: stops(wrapper),
+            directions: wrapper.find("header .stop-destinations").exists(),
+        });
+        const one = shape();
+        expect(one).toEqual({
+            side: true,
+            search: false,
+            crumbs: ["Rozkład", "Brama Wyżynna01"],
+            heading: "Rozkład dla",
+            picker: true,
+            stops: ["s1"],
+            directions: true,
+        });
+
+        await router.push("/trojmiasto/timetable/s1/lines/l2,l8");
+        await flushPromises();
+        expect(shape()).toEqual(one);
+        expect(heading(wrapper)[1]).toEqual(["l2", "l8"]);
+
+        await router.push("/trojmiasto/timetable/s1/lines/l2");
+        await flushPromises();
+        expect(shape()).toEqual(one);
+    });
+
+    it("shows the search next to a stop opened from it, whichever lines are shown", async () => {
+        load();
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable", [], routes, pages);
+
+        for (const path of ["s1", "s1/lines/l8", "s1/lines/l2,l8"]) {
+            await router.push(`/trojmiasto/timetable/${path}`);
+            await flushPromises();
+
+            expect(wrapper.findComponent({ name: "TimetableStartPage" }).exists()).toBe(true);
+            expect(wrapper.findComponent(linePage).exists()).toBe(false);
+        }
+    });
+
+    it("shows the route next to a stop opened afresh on exactly one line, otherwise the search", async () => {
+        load();
+        const one = await mountSection("/trojmiasto/timetable/s1/lines/l8", [], routes, pages);
+        expect(one.wrapper.findComponent(linePage).props("line")).toBe("l8");
+
+        const several = await mountSection("/trojmiasto/timetable/s1/lines/l2,l8", [], routes, pages);
+        expect(several.wrapper.findComponent(linePage).exists()).toBe(false);
+        expect(several.wrapper.findComponent({ name: "TimetableStartPage" }).exists()).toBe(true);
+    });
+
+    it("lists a stop's directions under it, with or without lines", async () => {
+        load();
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes, pages);
+        const directions = () =>
+            wrapper
+                .find("header .stops .stop-destinations")
                 .findAll(".name")
-                .map(name => name.text()),
-        ).toEqual(["Jelitkowo", "Migowo"]);
+                .map(name => name.text());
+
+        expect(directions()).toEqual(["Jelitkowo", "Migowo"]);
 
         await router.push("/trojmiasto/timetable/s1/lines/l8");
         await flushPromises();
-        expect(
-            directions()
-                .findAll(".name")
-                .map(name => name.text()),
-        ).toEqual(["Jelitkowo", "Migowo"]);
+        expect(directions()).toEqual(["Jelitkowo", "Migowo"]);
+    });
+
+    describe("on a phone", () => {
+        const routeLink = (wrapper: Wrapper) => wrapper.findAll("header a").find(link => link.text() === "Trasa");
+
+        it("leads to the one line's route through the stop, preferring a main track or the URL's", async () => {
+            load();
+            const main = await mountSection("/trojmiasto/timetable/s1/lines/l8", [], routes, pages);
+            expect(routeLink(main.wrapper)?.attributes("href")).toBe("/trojmiasto/timetable/lines/l8?track=t8");
+
+            const kept = await mountSection("/trojmiasto/timetable/s1/lines/l8?track=t8s", [], routes, pages);
+            expect(routeLink(kept.wrapper)?.attributes("href")).toBe("/trojmiasto/timetable/lines/l8?track=t8s");
+
+            const elsewhere = await mountSection("/trojmiasto/timetable/s1/lines/l8?track=t6", [], routes, pages);
+            expect(routeLink(elsewhere.wrapper)?.attributes("href")).toBe("/trojmiasto/timetable/lines/l8?track=t8");
+        });
+
+        it("has no route to lead to for several lines or a whole stop", async () => {
+            load();
+            const several = await mountSection("/trojmiasto/timetable/s1/lines/l2,l8", [], routes, pages);
+            expect(routeLink(several.wrapper)).toBeUndefined();
+
+            const whole = await mountSection("/trojmiasto/timetable/s1", [], routes, pages);
+            expect(routeLink(whole.wrapper)).toBeUndefined();
+        });
     });
 
     it("links each of the stop's lines to its timetable at the stop, keeping the day, the lines shown current", async () => {
         load();
-        const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1?date=2026-11-13", [], routes);
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1?date=2026-11-13", [], routes, pages);
         const links = () =>
             wrapper.findAll("header .stop-destinations a").map(link => ({
                 name: link.attributes("aria-label"),
@@ -664,7 +753,12 @@ describe("TimetablePage's header", () => {
 
     it("toggles a line among the lines shown on a shift, ctrl or cmd click under the stop's name", async () => {
         load();
-        const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1/lines/l8?date=2026-11-13", [], routes);
+        const { wrapper, router } = await mountSection(
+            "/trojmiasto/timetable/s1/lines/l8?date=2026-11-13",
+            [],
+            routes,
+            pages,
+        );
         const link = (symbol: string) =>
             wrapper.findAll("header .stop-destinations a").find(a => a.attributes("aria-label") === `Linia ${symbol}`)!;
 
@@ -683,26 +777,27 @@ describe("TimetablePage's header", () => {
     });
 
     it("says what the page is until its line or stop loads", async () => {
-        const onLine = await mountSection("/trojmiasto/timetable/s1/lines/l8", [], routes);
-        expect(heading(onLine.wrapper)).toEqual(["Rozkład na przystanku dla linii", null]);
+        const onLines = await mountSection("/trojmiasto/timetable/s1/lines/l8", [], routes, pages);
+        expect(heading(onLines.wrapper)).toEqual(["Rozkład dla linii", []]);
+        expect(onLines.wrapper.find("header .stops").text()).toContain("Przystanek");
 
-        const atStop = await mountSection("/trojmiasto/timetable/s2", [], routes);
-        expect(heading(atStop.wrapper)).toEqual(["Rozkład na przystanku", null]);
+        const atStop = await mountSection("/trojmiasto/timetable/s2", [], routes, pages);
+        expect(heading(atStop.wrapper)).toEqual(["Rozkład dla wszystkich linii", []]);
     });
 
-    it("keeps heading the open stop while the next one loads", async () => {
-        const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes);
+    it("keeps naming the open stop while the next one loads", async () => {
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes, pages);
         load();
         await flushPromises();
 
         loaded = new Promise(resolve => (load = resolve));
         await router.push("/trojmiasto/timetable/s2");
         await flushPromises();
-        expect(heading(wrapper)[1]).toBe("s1");
+        expect(stops(wrapper)).toEqual(["s1"]);
 
         load();
         await flushPromises();
-        expect(heading(wrapper)[1]).toBe("s2");
+        expect(stops(wrapper)).toEqual(["s2"]);
     });
 
     describe("line picker", () => {
@@ -721,7 +816,12 @@ describe("TimetablePage's header", () => {
 
         it("lists the stop's lines by their main direction, the line shown ticked, and all of them", async () => {
             load();
-            const { wrapper } = await mountSection("/trojmiasto/timetable/s1/lines/l8?date=2026-11-13", [], routes);
+            const { wrapper } = await mountSection(
+                "/trojmiasto/timetable/s1/lines/l8?date=2026-11-13",
+                [],
+                routes,
+                pages,
+            );
 
             expect(picker(wrapper).attributes("aria-label")).toBe("Linia 8, zmień linię");
             expect(picker(wrapper).attributes("aria-expanded")).toBe("false");
@@ -745,6 +845,7 @@ describe("TimetablePage's header", () => {
                 "/trojmiasto/timetable/s1/lines/l8?track=t1&date=2026-11-13",
                 [],
                 routes,
+                pages,
             );
 
             await picker(wrapper).trigger("click");
@@ -762,6 +863,7 @@ describe("TimetablePage's header", () => {
                 "/trojmiasto/timetable/s1/lines/l8?date=2026-11-13",
                 [],
                 routes,
+                pages,
             );
 
             await picker(wrapper).trigger("click");
@@ -772,8 +874,8 @@ describe("TimetablePage's header", () => {
             expect(router.currentRoute.value.fullPath).toBe(limited);
 
             // a link opened afresh shows the same lines
-            const opened = await mountSection(limited, [], routes);
-            expect(opened.wrapper.find("h1").text()).toMatch(/^Rozkład na Brama Wyżynna\s*01 dla\s+2\s+8/);
+            const opened = await mountSection(limited, [], routes, pages);
+            expect(opened.wrapper.find("h1").text()).toMatch(/^Rozkład dla\s+2\s+8/);
             expect(picker(opened.wrapper).attributes("aria-label")).toBe("Linie 2, 8, zmień linie");
             await picker(opened.wrapper).trigger("click");
             expect(rows(opened.wrapper).map(({ ticked }) => ticked)).toEqual([true, false, true]);
@@ -785,6 +887,7 @@ describe("TimetablePage's header", () => {
                 "/trojmiasto/timetable/s1/lines/l2,l8?date=2026-11-13",
                 [],
                 routes,
+                pages,
             );
 
             await picker(wrapper).trigger("click");
@@ -798,7 +901,7 @@ describe("TimetablePage's header", () => {
 
         it("limits a whole stop to the lines ticked", async () => {
             load();
-            const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes);
+            const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes, pages);
 
             expect(wrapper.find("h1").text()).toMatch(/dla\s+wszystkich linii$/);
             await picker(wrapper).trigger("click");
@@ -812,7 +915,12 @@ describe("TimetablePage's header", () => {
 
         it("applies the lines ticked when the rider leaves the popup, as the button does", async () => {
             load();
-            const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1?date=2026-11-13", [], routes);
+            const { wrapper, router } = await mountSection(
+                "/trojmiasto/timetable/s1?date=2026-11-13",
+                [],
+                routes,
+                pages,
+            );
 
             await picker(wrapper).trigger("click");
             await tick(wrapper, 0);
@@ -825,7 +933,7 @@ describe("TimetablePage's header", () => {
 
         it("applies the lines ticked when the focus leaves the popup", async () => {
             load();
-            const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes);
+            const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1", [], routes, pages);
 
             await picker(wrapper).trigger("click");
             await tick(wrapper, 0);
@@ -838,7 +946,7 @@ describe("TimetablePage's header", () => {
 
         it("goes nowhere when the rider leaves the popup with the lines shown, or cancels it with Escape", async () => {
             load();
-            const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1/lines/l2,l8", [], routes);
+            const { wrapper, router } = await mountSection("/trojmiasto/timetable/s1/lines/l2,l8", [], routes, pages);
             const push = vi.spyOn(router, "push");
 
             await picker(wrapper).trigger("click");
@@ -858,7 +966,7 @@ describe("TimetablePage's header", () => {
 
         it("isn't on a line's page, which has no stop's lines to pick", async () => {
             load();
-            const onLine = await mountSection("/trojmiasto/timetable/lines/l8", [], routes);
+            const onLine = await mountSection("/trojmiasto/timetable/lines/l8", [], routes, pages);
             expect(picker(onLine.wrapper).exists()).toBe(false);
         });
     });

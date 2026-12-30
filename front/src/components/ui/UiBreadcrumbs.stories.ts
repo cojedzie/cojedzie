@@ -63,24 +63,25 @@ const trails = {
     section: [{ ...rozklad, current: true }],
     stop: [rozklad, stopCrumb(stopNamed("Brama Wyżynna"), "timetable-stop")],
     line: [rozklad, lineCrumb(tram("8"), true)],
-    lineAtStop: [rozklad, lineCrumb(tram("8")), stopCrumb(stopNamed("Brama Wyżynna"), "timetable-stop-line")],
+    stopOnLines: [rozklad, stopCrumb(stopNamed("Brama Wyżynna"), "timetable-stop-lines")],
     // while the pages load: what each crumb is
     loading: [
         rozklad,
         { ...lineCrumb(tram("8")), label: "Linia", content: undefined, pending: true },
-        { ...stopCrumb(stopNamed(""), "timetable-stop-line"), label: "Przystanek", content: undefined, pending: true },
+        { ...stopCrumb(stopNamed(""), "timetable-stop-lines"), label: "Przystanek", content: undefined, pending: true },
     ],
+    // deeper than any timetable trail, to show the middle crumbs collapsing
     longStop: [
         rozklad,
         lineCrumb(tram("N13")),
-        stopCrumb(stopNamed("Gdańsk Wrzeszcz PKM (Dworzec Kolejowy)"), "timetable-stop-line"),
+        stopCrumb(stopNamed("Gdańsk Wrzeszcz PKM (Dworzec Kolejowy)"), "timetable-stop-lines"),
     ],
 };
 
 export default {
     title: "Ui/Breadcrumbs",
     component: UiBreadcrumbs,
-    args: { crumbs: trails.lineAtStop },
+    args: { crumbs: trails.stopOnLines },
 } satisfies Meta<typeof UiBreadcrumbs>;
 
 type Story = StoryObj<typeof UiBreadcrumbs>;

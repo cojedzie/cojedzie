@@ -89,8 +89,7 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   timetable's pages: they add nothing there), its actions the date picker (`v-model:date`, small, limited to `range`; on a phone, where the
   header has no room for it, under the header across the width, placed by `useMediaQuery`) and a gear "Ustawienia
   rozkładu" (`UiSectionSettings`) whose dialog holds how the day is shown, as it is set once and kept: "Widok" (`v-model:view`,
-  `list` / `hours`) and "Grupowanie" (`v-model:grouping`, `line` / `combined`, hidden with `lineFixed`, where a line
-  shows per line), small toggle groups in settings rows. Then the loading and empty-day messages, and only
+  `list` / `hours`) and "Grupowanie" (`v-model:grouping`, `line` / `combined`, there for any number of lines), small toggle groups in settings rows. Then the loading and empty-day messages, and only
   the shown view built (one computed). With `loading` the departures given stay shown, dimmed and `aria-busy`, until
   the next day comes (the page keeps the previous day meanwhile), and "Wczytywanie rozkładu…" only stands in for no
   departures at all, so another line or day doesn't shrink the page under the reader's scroll; the
@@ -107,7 +106,7 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   (`buildCombinedTimetable`: one table of hour rows, each minute a button with `LineSymbol simple` under it and the
   headsign in the click tooltip), with shared parts `TimetableLineHeading` (`LineSymbol` and the main headsign in its
   default slot, underlined in the line's colour, `var(--color-line-<type>)`; given `line-to`, which `StopTimetable` passes
-  down on a stop's lines but not on a line at a stop, the symbol is a link to that line at the stop), `TimetableLegend` (footnote letter →
+  down, the symbol is a link to the stop limited to that line), `TimetableLegend` (footnote letter →
   headsign) and `TimetableEntry` (a cell's content: the planned time, its footnote letter, and for a live run the
   planned time struck through, the estimate and the departure board's delay badge, early by any amount or late by over
   30 s). Runs of another service day (after midnight) carry no mark, as it tells a rider nothing and takes room; the
@@ -127,10 +126,10 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   "Inne przebiegi: <track>". Like `UiSectionSettings`, opening the menu focuses its first item and Escape returns to
   the button. It has two roots (the menu is teleported), so the page places it in a box of its own;
   `TrackStopRail` (`track`, `current` stop id), the stops on a vertical line in `var(--color-line-<type>)` with a dot
-  each, filled at both ends, every stop but the last a stretched link to `timetable-stop-line` keeping `?track=`, the
+  each, filled at both ends, every stop but the last a stretched link to the stop limited to the line (`timetable-stop-lines`) keeping `?track=`, the
   last one "przystanek końcowy". The current stop's link is `aria-current="page"` and the rail highlights its own row
   from that. Stories (`Track/*`) use `track.fixtures.ts`, a tram line with two shortened runs and a bus line; Storybook's
-  router has `timetable-stop-line` for the rail's links.
+  router has `timetable-stop-lines` for the rail's links.
 - `src/time` — dates and times (ADR 0033), framework-free like `src/timetable` (same ESLint rule). Calendar dates are
   `Temporal.PlainDate`, months `Temporal.PlainYearMonth`, moments `Temporal.Instant`, clock times of a day
   `Temporal.PlainTime`, from `temporal-polyfill` until Safari ships Temporal: `src/time/temporal.ts` is the only file
@@ -254,8 +253,8 @@ Tests and Storybook build their own routers: each needs a stub route for every e
 declares its crumb in `meta.breadcrumb` (`RouteMeta` is augmented in `src/breadcrumbs.ts`): `label(route, data)`, the
 crumb's text, saying what the crumb is ("Linia", "Przystanek") until `data` holds a line or stop the route's params
 name (a line by its id, a stop by its slug or id, `isStopParam`), so a previous stop's name never shows for the next one; `parent`, the name of the previous crumb's
-route, which is logical rather than the router's nesting (`timetable-stop-line` → `timetable-line` → `timetable`,
-though the first two are siblings); and `query`, the keys its link keeps (the line crumb keeps `track`, none keeps
+route, which is logical rather than the router's nesting (every timetable page's is `timetable`, a stop limited to
+lines too: the trail depends only on the URL, ADR 0049); and `query`, the keys its link keeps (the line crumb keeps `track`, none keeps
 `date`), and optionally `content(route, data)`, a component and its props shown instead of the text once the data is
 there (the timetable's, `components/timetable/breadcrumbs.ts`: the stop as `StopLabel truncate`, its code in a badge,
 the line as "Linia" and its `LineSymbol`, `LineCrumb`); the label then stays the crumb's accessible name; and `icon`,
@@ -320,21 +319,23 @@ the left and two thirds on the right. Above the columns, on every page of the se
 trail (see [App shell and navigation](#app-shell-and-navigation)) and the page's `h1`, both named from the `line` and
 `stop` its pages emit, nothing fetched for them. The trail fills the band the departures page leaves empty under the
 app's header (the section has less padding at its top), with room between it and the `h1`. The `h1` is "Rozkład linii" with the line's `LineSymbol` (`size="large"`)
-on a line, "Rozkład na" with the stop's `StopLabel` on a whole stop, "Rozkład na {stop} dla {line}" naming both on a line
-at a stop (#214), and "Rozkłady jazdy" on the search, visually hidden there as the search's own
-section says it. Like the crumbs, it names only the line or stop of its route ("Rozkład na przystanku", "dla linii",
-or no symbol, until the page loads it), and keeps the previous one for at most `BREADCRUMB_HOLD_MS` while the next loads (`useHeld`, a value
-that keeps what it was for a while once it goes `null`), so moving between stops doesn't flash a placeholder. Under the
-`h1` of a stop, with or without a line, come the stop's directions with their lines (`StopDestinations`, from the emitted stop), so they
-read with the stop's name rather than with the timetable. Each line there is a link ("Linia 8") to its timetable at the
-stop, the same `lineAtStop` the line picker leads to for one line (so `?date=` is kept), with a focus ring; the lines
-shown are current, their symbols filled (`LineSymbol filled`: the number on the line type's colour): `aria-current="page"` on the link to the page itself (a line at a stop,
-`isExactActive` of a custom `router-link`), `aria-current="true"` on the lines a stop's timetable is limited to (#313).
+on a line, "Rozkład dla" with the line picker naming the lines shown on a stop ("Rozkład dla 2 11", "Rozkład dla
+wszystkich linii"), the same for one line or several (#327), and "Rozkłady jazdy" on the search, visually hidden there
+as the search's own section says it. Like the crumbs, it names only the line of its route (no symbol, "dla linii" on a
+limited stop, until the page loads it). On a phone, a stop limited to one line has a "Trasa" link at the end of the
+heading's row (below). Under it, on a stop, the section "Przystanki" (an `h2`, ready for several stops, #159) names the
+stop (`StopLabel`, "Przystanek" until it loads) with its directions and their lines (`StopDestinations`, from the
+emitted stop); the stop is held for at most `BREADCRUMB_HOLD_MS` while the next loads (`useHeld`, a value that keeps
+what it was for a while once it goes `null`), so moving between stops doesn't flash a placeholder. Each line there is a
+link ("Linia 8") to the stop limited to it, the same `lineAtStop` the line picker leads to (so `?date=` is kept), with
+a focus ring; the lines shown are current, their symbols filled (`LineSymbol filled`: the number on the line type's
+colour): `aria-current="page"` on the link to the page itself (`isExactActive` of a custom `router-link`),
+`aria-current="true"` on the other lines a stop's timetable is limited to (#313).
 A shift, ctrl or cmd click on such a line, or on a per-line table's symbol, toggles it among the lines shown instead
 of showing it alone (`toggleLine`: taken out when shown, added when not, a whole stop taking it as the only one, in the
-stop's order); `line-to` is called with `toggle` for it, and `stopLinesRoute` turns the lines into the route (one: the
-line at the stop, `timetable-stop-line`; several: the stop limited to them, `timetable-stop-lines`; none: the whole
-stop, `timetable-stop`), shared by the layout and the stop timetable.
+stop's order); `line-to` is called with `toggle` for it, and `stopLinesRoute` turns the lines into the route (one or
+several: the stop limited to them, `timetable-stop-lines`; none: the whole stop, `timetable-stop`), shared by the
+layout and the stop timetable.
 `StopDestinations` links the lines when given `line-to` (and `current`, the ids of the lines shown), and then lists
 each line on its own instead of compacting them by type. On every stop's timetable the heading names the lines
 shown with `TimetableLinePicker` ("dla 2 11", "dla wszystkich linii" on a whole stop), which, like the links under the
@@ -348,19 +349,22 @@ ticked each time it opens and tinted while ticked, rows 44px tall on a phone; th
 choice, and after a divider the link "Wszystkie linie razem" (`timetable-stop` keeping only `?date=`). Leaving the
 popup, by a click outside (the dialog's `leave`; a click on the button only closes it) or by moving the focus out of it,
 applies the lines ticked as the button does, unless they are the ones shown; Escape cancels. Applying
-emits `choose` with the lines ticked, in the popup's order, and the layout goes (`linesAtStop`): one line to the line
-at the stop (`timetable-stop-line`), several to the stop limited to them (`timetable-stop-lines`, `:lines` listing them
-separated by commas), none to the whole stop, always keeping only `?date=` (another line's `?track=` means nothing).
+emits `choose` with the lines ticked, in the popup's order, and the layout goes (`linesAtStop`): one line or several to the
+stop limited to them (`timetable-stop-lines`, `:lines` listing them separated by commas), none to the whole stop, always keeping only `?date=` (another line's `?track=` means nothing).
 Nothing is saved, the URL is the view (#216), so a link opened afresh shows the same lines, ticked. It is
 presentational, the layout passes the lines shown and the stop's lines; it lists the stop's lines only once the tracks
 of the route's stop are loaded, and on a limited stop names its lines only then, leaving out a line the stop doesn't
 have ("dla linii" until then). Story: `Timetable/Line Picker`
 (also with several lines shown, and with another ticked). It loads
 the provider's details (`selection.loadProvider`), which the pages wait
-for: they carry the time zone and the timetable's range. The left column is the route's `side` view
-(`<router-view name="side">`, the line page) when it has one and `TimetableStartPage`, the search, otherwise, so the
-search sits next to `timetable-stop` and `timetable-stop-lines`. It is the `v-else` of the side router view's slot, so it stays the same instance
-across these routes and what was typed and found survives opening a stop. The right column is the routed page (the
+for: they carry the time zone and the timetable's range. The left column is the line page or
+`TimetableStartPage`, the search, as the rider came, not by the number of lines (ADR 0049): the layout keeps the line
+whose route it shows (`sideLine`), updated on every route by `timetableSideLine(route, shown)`: a line's page shows its
+line; a stop keeps what was shown, so ticking lines never swaps the column (opened from line 8's route, the route of 8
+stays next to "dla 2 11"); a stop opened afresh (the layout mounted on it: a link, a reload, another section) shows the
+route when its URL names exactly one line, otherwise the search; the search shows the search. Nothing of it is in the
+URL. The layout renders them itself (`v-if`/`v-else`), the routes have no `side` view, so each stays the same instance
+across routes: what was typed and found survives opening a stop, and the line page its line. The right column is the routed page (the
 default view); without one it says "Wybierz przystanek albo linię" on `timetable` and "Wybierz przystanek na trasie
 linii" with the line's symbol on `timetable-line`, from `md` only. The layout doesn't fetch the line: the line page
 emits `line` with the line it loaded, and the hint shows its symbol once it matches the route's `:line`. On a phone
@@ -373,9 +377,10 @@ absolutely placed, so it takes no room), in a pane that sticks under the app's h
 taller than the column or the window, and scrolls what doesn't fit (`.side-pane`). The columns reach down to the footer
 at least (`main` fills the window, `Application.vue`), so next to a short page the pane has the window's height.
 
-The line page (`pages/TimetableLinePage.vue`) is the `side` view of `timetable-line` (`lines/:line`, which has no
-default view) and of `timetable-stop-line`, so the same instance stays on the left while its stops are opened (vue-router
-renders the same component in the same view without remounting it). It fetches the line once per line
+The line page (`pages/TimetableLinePage.vue`) is the left column of `timetable-line` (`lines/:line`, which has no
+view of its own: `components: {}`) and of the stops opened from it, taking its line as the `line` prop from the layout
+(a line's slug, id or former slug), which on a stop can be another than the lines shown. Only on `timetable-line` does
+it replace a URL naming its line by an id or a former slug; on a stop the stop page names the lines. It fetches the line once per line
 (`fetchLine`, after the provider's details, dropping a late answer for a previous line) and leaves naming the line to
 the section's `h1`; while loading it is `aria-busy`, with a spinner only until something is shown: the previous line's
 route stays, dimmed, while the next line loads, so the page keeps its height. It says "Nie znaleziono linii." (404), "Ta linia
@@ -430,12 +435,11 @@ open stop (the route's `:stop`, where the router's exact-active match wouldn't s
 `aria-current="page"` on its link, and its row the background of a current row elsewhere (`--color-hover-primary`): `stop-entry-list` highlights a row holding `[aria-current="page"]`, so the history's rows get
 it without the page styling inside `StopPickerHistory` (ADR 0036).
 
-Children, "the timetable on a stop, for lines": `timetable-stop` (`:stop`, all its lines), `timetable-stop-line`
-(`:stop/lines/:line`, one line at the stop, the line page as its `side` view) and `timetable-stop-lines`
-(`:stop/lines/:lines`, the stop limited to several lines separated by commas, `lines/2,8`, next to the search), all
+Children, "the timetable on a stop, for lines": `timetable-stop` (`:stop`, all its lines) and `timetable-stop-lines`
+(`:stop/lines/:lines`, the stop limited to one line or several separated by commas, `lines/8`, `lines/2,8`), both
 `pages/StopTimetablePage.vue`, of a single stop, never a group; and `timetable-line` (`lines/:line`). One line and
-several are two routes, as they differ in their side view and crumb: `:line([^,/]+)` takes no comma,
-`:lines([^/]*,[^/]*)` needs one, so a URL matches only one of them. The lines are path params, never a query: `?date=`
+several are one route with one crumb (#327, ADR 0049); until then they were two (`timetable-stop-line` had the line's
+route as its side view and the line's crumb as its parent). The lines are path params, never a query: `?date=`
 and `?track=` are the only queries. The static `lines` shares the level of `:stop`, ranks before it, and no stop has
 the slug `lines` (the API reserves it, ADR 0045), so `/timetable/lines/8` is always the line page. Test:
 `test/routes.test.ts`. The old URLs (`stops/:stop`, `lines/:line/stops/:stop`, `?line=`) were never released and have
@@ -476,16 +480,16 @@ lines and the line picker, so an id URL toggles into slug ones.
 
 The lines shown are the route's `:line`, or the ones its `:lines` names, separated by commas (`lines/2,11`, read by
 `timetableLinesFromParams`, written by `stopLinesRoute`), or none for all of them; `fetchTimetableDay` passes them as `lines`, which the API takes as a
-comma-separated `line`. Nothing remembers them: the URL is the view (#216), and picking a date keeps them. With one line
-the grouping switch is hidden (`line-fixed`); several are grouped like all of them. The stop's name and its directions with their lines
+comma-separated `line`. Nothing remembers them: the URL is the view (#216), and picking a date keeps them. The grouping
+switch is there for any lines, and each line's table links to the stop limited to it (`line-to`). The stop's name and its directions with their lines
 (`components/stop/StopDestinations.vue`, shared with `StopPickerEntry`, which compacts the lines into groups by type
 first and keeps the list to one row; the section shows every line and lets it wrap, `wrap`) are the section's, under
-the `h1`, and so is the line, changed there (above). A whole stop has no header of its own; on a line at a stop the
-column's header is, on a phone only, where the line page is hidden, a "Trasa" link to the line's track shown there
-(below), held like the heading (`useHeld`) while the next stop's tracks load, so the page doesn't shorten for a
-moment. That track, opened by "Trasa" (`timetable-line` with `?track=`), is the page's `?track=` when that track runs through the stop, otherwise the
-line's first track through
-it, main before side (`chooseTrack` over the line's tracks among the stop's, which `fetchStopTracks` asks for at
+the `h1`, and so are the lines, changed there (above). The stop page has no header of its own. With one line shown, the
+layout's heading row ends, on a phone only, where the line page is hidden, with a "Trasa" link to the line's track
+(`trackRoute`), held (`useHeld`) while the next stop's tracks load, so the header doesn't shorten for a moment, and
+dropped at once when a second line is ticked. That track, opened by "Trasa" (`timetable-line` with `?track=`), is the
+page's `?track=` when that track runs through the stop, otherwise the line's first track through it, main before side
+(`chooseTrack` over the line's tracks among the stop's tracks the stop page emits, which `fetchStopTracks` asks for at
 version `^1.1` to get their `kind`). The date comes
 from `?date=` (`timetableDateFromQuery`) and picking one pushes it (`timetableDateQuery`). A provider with
 `timetable: null` gets a message instead of the timetable. `StopDetailsDialog` links to `timetable-stop` by name with
@@ -494,8 +498,8 @@ the stop, shortened runs included, so the dialog loads the stop's details itself
 rather than taking the main ones of the `StopPickerEntry` it opens from, which it shows until they load.
 
 The view is remembered app-wide in the `timetable-settings` store, once for every page: `view` stays `null` until a
-rider picks one, and until then a whole stop shows the list and a line at a stop hour rows (remembering a view per kind
-of page was confusing in use). `grouping` defaults to `line`. The page has the section background of the departures board
+rider picks one, and until then every stop shows hour rows, whole or limited to any lines (remembering a view per kind
+of page was confusing in use, and choosing lines shouldn't change it). `grouping` defaults to `line`. The page has the section background of the departures board
 (`@utility section-surface`, shared with `UiSection`), so the page's drawing doesn't show through the timetable.
 
 ## Style

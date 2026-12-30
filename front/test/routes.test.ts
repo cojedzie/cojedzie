@@ -36,8 +36,8 @@ describe("timetable routes", () => {
             params: { provider: "trojmiasto", stop: "piotrkowska-02" },
         });
         expect(resolve("/trojmiasto/timetable/piotrkowska-02/lines/8")).toEqual({
-            name: "timetable-stop-line",
-            params: { provider: "trojmiasto", stop: "piotrkowska-02", line: "8" },
+            name: "timetable-stop-lines",
+            params: { provider: "trojmiasto", stop: "piotrkowska-02", lines: "8" },
         });
         expect(resolve("/trojmiasto/timetable/piotrkowska-02/lines/2,8")).toEqual({
             name: "timetable-stop-lines",

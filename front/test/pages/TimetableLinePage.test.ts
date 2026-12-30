@@ -91,13 +91,9 @@ const routes: RouteRecordRaw[] = [
         name: "timetable",
         component: TimetablePage,
         children: [
-            { path: "lines/:line", name: "timetable-line", components: { side: TimetableLinePage } },
+            { path: "lines/:line", name: "timetable-line", components: {} },
             { path: ":stop", name: "timetable-stop", component: stopPage },
-            {
-                path: ":stop/lines/:line([^,/]+)",
-                name: "timetable-stop-line",
-                components: { default: stopPage, side: TimetableLinePage },
-            },
+            { path: ":stop/lines/:lines", name: "timetable-stop-lines", component: stopPage },
         ],
     },
 ];
@@ -305,7 +301,7 @@ describe("the line page", () => {
     });
 
     it("moves to the stop across the street when the direction is switched with a stop open", async () => {
-        const { wrapper, router } = await mountSection("/trojmiasto/timetable");
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/lines/l9");
         await router.push("/trojmiasto/timetable/z1/lines/l9?track=t9");
         await flushPromises();
 
@@ -319,7 +315,7 @@ describe("the line page", () => {
 
         router.back();
         await flushPromises();
-        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable");
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/l9");
     });
 
     it("opens a line by its slug, asking for its tracks by its id, and replaces a URL naming it by its id", async () => {
@@ -386,16 +382,31 @@ describe("the line page", () => {
         );
     });
 
-    it("asks to pick a stop on the line's route while none is open, on a stop's timetable the search stays", async () => {
-        const { wrapper, router } = await mountSection("/trojmiasto/timetable/lines/l6");
+    it("asks to pick a stop on the line's route while none is open", async () => {
+        const { wrapper } = await mountSection("/trojmiasto/timetable/lines/l6");
 
         expect(wrapper.text()).toContain("Wybierz przystanek na trasie linii 6");
+    });
 
-        await router.push("/trojmiasto/timetable/s1");
+    it("stays next to the stop opened from it, whichever lines are shown, until the search is opened", async () => {
+        const { wrapper, router } = await mountSection("/trojmiasto/timetable/lines/l6");
+        const page = wrapper.findComponent(TimetableLinePage);
+
+        for (const path of ["s1/lines/l6", "s1/lines/l6,l8", "s1/lines/l8", "s1"]) {
+            await router.push(`/trojmiasto/timetable/${path}`);
+            await flushPromises();
+
+            expect(wrapper.find(".stop-page").text()).toBe("s1");
+            // the same page, still the line it was opened for
+            expect(wrapper.findComponent(TimetableLinePage).vm.$.uid).toBe(page.vm.$.uid);
+            expect(segments(wrapper)).toEqual(["Łostowice", "Jelitkowo"]);
+        }
+
+        await router.push("/trojmiasto/timetable");
         await flushPromises();
 
-        expect(wrapper.find("h2").text()).toBe("Rozkłady jazdy");
-        expect(wrapper.find(".stop-page").text()).toBe("s1");
+        expect(wrapper.findComponent(TimetableLinePage).exists()).toBe(false);
+        expect(wrapper.findComponent({ name: "TimetableStartPage" }).exists()).toBe(true);
     });
 
     it("says when the line doesn't exist", async () => {
