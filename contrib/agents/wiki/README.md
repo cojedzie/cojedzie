@@ -16,7 +16,7 @@ in `frontend/`).
 |---|---|
 | [api/architecture.md](api/architecture.md) | Request flow overview, providers, API docs, notable directories |
 | [api/filtering.md](api/filtering.md) | Requirements, HTTP parameter bindings, handlers and their mapping tables |
-| [api/dto-and-entities.md](api/dto-and-entities.md) | Entity vs DTO model, ids, converters, reference DTOs, serialization groups |
+| [api/dto-and-entities.md](api/dto-and-entities.md) | Entity vs DTO model, ids, entity metadata, converters, reference DTOs, serialization groups |
 | [api/collections.md](api/collections.md) | php-ds collections, `kadet/functional` pipelines, boundaries, Illuminate translations, traps |
 | [api/data-import.md](api/data-import.md) | `app:update`, data importers, Doctrine entities and per-engine migrations |
 | [api/departure-history.md](api/departure-history.md) | Departure history: live departure sources, the recorder, ClickHouse (migrations, table) and how to read it |

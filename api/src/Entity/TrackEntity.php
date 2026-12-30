@@ -31,9 +31,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table('track')]
 #[ORM\Index(columns: ['valid_to'])]
-class TrackEntity implements Entity, Fillable, ValidityAwareInterface
+class TrackEntity implements Entity, Fillable, ValidityAwareInterface, MetadataAwareInterface
 {
-    use ReferableEntityTrait, FillTrait, ProviderReferenceTrait, ImportedTrait, ValidityTrait;
+    use ReferableEntityTrait, FillTrait, ProviderReferenceTrait, ImportedTrait, ValidityTrait, MetadataTrait;
 
     /**
      * Line variant describing track, for example 'a'
