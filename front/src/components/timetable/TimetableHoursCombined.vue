@@ -14,7 +14,10 @@
                 >
                     <span class="digits">{{ pad(minute.minute) }}</span>
                     <line-symbol :line="minute.line" simple class="symbol" />
-                    <ui-tooltip :triggers="['click']">{{ minute.headsign }}</ui-tooltip>
+                    <ui-tooltip :triggers="['click']">
+                        {{ minute.headsign }}
+                        <span v-if="showStops" class="stop">{{ stopName(minute.departure.stop) }}</span>
+                    </ui-tooltip>
                 </button>
             </span>
         </div>
@@ -22,25 +25,28 @@
 </template>
 
 <script lang="ts" setup>
-import type { CombinedMinute, CombinedTimetable } from "@/timetable";
+import { type CombinedMinute, type CombinedTimetable, stopName } from "@/timetable";
 import LineSymbol from "@/components/line/LineSymbol.vue";
 import UiTooltip from "@/components/ui/UiTooltip.vue";
 
 defineOptions({ name: "TimetableHoursCombined" });
 
-defineProps<{
+const props = defineProps<{
     /** The day's entries of all lines, in rows of hours (`buildCombinedTimetable`) */
     rows: CombinedTimetable;
     /** The key of the run to scroll to, marked with `data-nearest` */
     nearest?: string;
+    /** Names the stop of each run when it is tapped: the timetable is of several stops */
+    showStops?: boolean;
 }>();
 
 // hours and minutes as a printed timetable writes them: "05", "07"
 const pad = (value: number) => value.toString().padStart(2, "0");
 
-// a cell shows the minute and the line; its headsign is in the tooltip on tap, and here for screen readers
+// a cell shows the minute and the line; its headsign (and stop) is in the tooltip on tap, and here for screen readers
 const describe = (hour: number, minute: CombinedMinute) =>
-    `${pad(hour)}:${pad(minute.minute)}, linia ${minute.line.symbol}, kierunek ${minute.headsign}`;
+    `${pad(hour)}:${pad(minute.minute)}, linia ${minute.line.symbol}, kierunek ${minute.headsign}` +
+    (props.showStops ? `, przystanek ${stopName(minute.departure.stop)}` : "");
 </script>
 
 <style scoped>
@@ -109,5 +115,11 @@ const describe = (hour: number, minute: CombinedMinute) =>
 
 .symbol {
     font-size: var(--text-xs);
+}
+
+/* the stop under where the run goes, in a multi-stop timetable */
+.stop {
+    display: block;
+    margin-block-start: --spacing(1);
 }
 </style>

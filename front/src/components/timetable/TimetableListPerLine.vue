@@ -1,7 +1,9 @@
 <template>
     <div class="list-per-line">
-        <section v-for="list in lists" :key="list.line.id" class="line">
-            <timetable-line-heading :line="list.line" :line-to="lineTo">{{ list.headsign }}</timetable-line-heading>
+        <section v-for="list in lists" :key="`${list.line.id}/${list.stop?.id}`" class="line">
+            <timetable-line-heading :line="list.line" :stop="showStops ? list.stop : undefined" :line-to="lineTo">{{
+                list.headsign
+            }}</timetable-line-heading>
             <ol class="cells">
                 <li
                     v-for="entry in list.entries"
@@ -35,6 +37,8 @@ defineProps<{
     nearest?: string;
     /** Makes each line's heading a link to where this leads (its timetable at the stop) */
     lineTo?: (line: Line, toggle?: boolean) => RouteLocationRaw;
+    /** Names the stop of each line's block: the timetable is of several stops */
+    showStops?: boolean;
 }>();
 </script>
 

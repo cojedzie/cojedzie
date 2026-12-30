@@ -4,12 +4,13 @@ import { ref, shallowRef } from "vue";
 import StopTimetable, { type StopTimetableGrouping, type StopTimetableView } from "./StopTimetable.vue";
 import type { Departure } from "@/model";
 import { Temporal } from "@/time";
-import { between, date, lines, liveDay, ofLine, timeZone } from "./timetable.fixtures";
+import { atTwoStops, between, date, lines, liveDay, ofLine, timeZone } from "./timetable.fixtures";
 
 type Args = {
     departures: Departure[];
     view?: StopTimetableView;
     grouping?: StopTimetableGrouping;
+    showStops?: boolean;
 };
 
 export default {
@@ -48,6 +49,7 @@ const render: Story["render"] = args => ({
             :departures="args.departures"
             :time-zone="timeZone"
             :range="range"
+            :show-stops="args.showStops"
         />
     `,
 });
@@ -72,6 +74,13 @@ export const OneLine: Story = {
         departures: ofLine(between(liveDay, "06:00", "11:00"), lines.six),
         view: "hours",
     },
+};
+
+/** A multi-stop timetable: each line's runs at each stop in a block of their own, a combined view names the stop of a
+ * run tapped */
+export const SeveralStops: Story = {
+    render,
+    args: { departures: atTwoStops(between(liveDay, "06:00", "11:00")), showStops: true, view: "hours" },
 };
 
 export const Empty: Story = { render, args: { departures: [] } };

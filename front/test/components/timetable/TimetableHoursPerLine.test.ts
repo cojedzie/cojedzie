@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import TimetableHoursPerLine from "@/components/timetable/TimetableHoursPerLine.vue";
 import { buildLineTimetables } from "@/timetable";
-import { date, liveDay, timeZone } from "@/components/timetable/timetable.fixtures";
+import { atTwoStops, date, liveDay, timeZone } from "@/components/timetable/timetable.fixtures";
 
 const global = {
     stubs: { LineSymbol: { props: ["line"], template: "<span class='symbol'>{{ line.symbol }}</span>" } },
@@ -52,5 +52,32 @@ describe("TimetableHoursPerLine", () => {
 
         const marked = wrapper.findAll("[data-nearest]");
         expect(marked.map(minute => minute.text())).toEqual(["40"]);
+    });
+
+    it("names the stop of each line's table when the timetable is of several stops", () => {
+        const wrapper = mount(TimetableHoursPerLine, {
+            props: { tables: buildLineTimetables(atTwoStops(liveDay), date, timeZone), showStops: true },
+            global: {
+                stubs: {
+                    ...global.stubs,
+                    StopLabel: {
+                        props: ["stop"],
+                        template: "<span class='stop'>{{ stop.name }} {{ stop.variant }}</span>",
+                    },
+                },
+            },
+        });
+
+        expect(
+            wrapper
+                .findAll(".heading")
+                .map(heading => `${heading.find(".symbol").text()} ${heading.find(".stop").text()}`),
+        ).toEqual([
+            "6 Brama Wyżynna 01",
+            "6 Brama Wyżynna 02",
+            "8 Brama Wyżynna 02",
+            "111 Brama Wyżynna 01",
+            "N1 Brama Wyżynna 01",
+        ]);
     });
 });

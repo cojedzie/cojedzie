@@ -18,7 +18,7 @@
  */
 
 import { clockTimeIn, Temporal } from "@/time";
-import type { Departure, Line } from "@/model";
+import type { Departure, Line, Stop } from "@/model";
 
 type Marked = {
     departure: Departure;
@@ -46,6 +46,8 @@ export type LineListEntry = TimetableListEntry & {
 
 export type LineList = {
     line: Line;
+    /** The stop the line's runs leave from: a multi-stop timetable has a list per line and stop */
+    stop: Stop;
     /** The headsign of most of the line's entries */
     headsign: string;
     entries: LineListEntry[];
@@ -63,6 +65,8 @@ export type LineMinute = Marked & {
 
 export type LineTimetable = {
     line: Line;
+    /** The stop the line's runs leave from: a multi-stop timetable has a table per line and stop */
+    stop: Stop;
     /** The headsign of most of the line's entries */
     headsign: string;
     rows: HourRow<LineMinute>[];
@@ -86,10 +90,11 @@ export function buildTimetableList(
     return sorted(departures).map(departure => listEntry(departure, date, timeZone));
 }
 
-/** The entries of the day in departure order, one list per line ordered by line symbol. */
+/** The entries of the day in departure order, one list per line and stop ordered by line symbol, then stop. */
 export function buildLineLists(departures: Departure[], date: Temporal.PlainDate, timeZone: string): LineList[] {
-    return byLine(departures).map(({ line, headsign, entries, legend, notes }) => ({
+    return byLine(departures).map(({ line, stop, headsign, entries, legend, notes }) => ({
         line,
+        stop,
         headsign,
         legend,
         entries: entries.map(departure => ({
@@ -99,14 +104,17 @@ export function buildLineLists(departures: Departure[], date: Temporal.PlainDate
     }));
 }
 
-/** One table of hour rows per line, ordered by line symbol, like printed stop timetables. */
+/**
+ * One table of hour rows per line and stop, ordered by line symbol, then stop, like printed stop timetables.
+ */
 export function buildLineTimetables(
     departures: Departure[],
     date: Temporal.PlainDate,
     timeZone: string,
 ): LineTimetable[] {
-    return byLine(departures).map(({ line, headsign, entries, legend, notes }) => ({
+    return byLine(departures).map(({ line, stop, headsign, entries, legend, notes }) => ({
         line,
+        stop,
         headsign,
         legend,
         rows: hourRows(entries, timeZone, (departure, minute) => ({
@@ -144,6 +152,7 @@ function sorted(departures: Departure[]): Departure[] {
 
 type LineEntries = {
     line: Line;
+    stop: Stop;
     /** The most frequent headsign, the line's heading; its entries carry no letter */
     headsign: string;
     /** In departure order */
@@ -154,13 +163,14 @@ type LineEntries = {
 };
 
 /**
- * Entries grouped by line, ordered by line symbol. The heading names a line's main headsign, so only its other
- * headsigns get letters.
+ * Entries grouped by line and stop (one stop but for a multi-stop timetable), ordered by line symbol, then stop. The
+ * heading names a line's main headsign, so only its other headsigns get letters.
  */
 function byLine(departures: Departure[]): LineEntries[] {
     const groups = new Map<string, Departure[]>();
     for (const departure of sorted(departures)) {
-        groups.set(departure.line.id, [...(groups.get(departure.line.id) ?? []), departure]);
+        const key = `${departure.line.id}\n${departure.stop?.id}`;
+        groups.set(key, [...(groups.get(key) ?? []), departure]);
     }
 
     return [...groups.values()]
@@ -172,13 +182,23 @@ function byLine(departures: Departure[]): LineEntries[] {
 
             return {
                 line: entries[0].line,
+                stop: entries[0].stop,
                 headsign,
                 entries,
                 legend,
                 notes: new Map(legend.map(({ note, headsign }) => [headsign, note])),
             };
         })
-        .sort((a, b) => a.line.symbol.localeCompare(b.line.symbol, undefined, { numeric: true }));
+        .sort(
+            (a, b) =>
+                a.line.symbol.localeCompare(b.line.symbol, undefined, { numeric: true }) ||
+                stopName(a.stop).localeCompare(stopName(b.stop), undefined, { numeric: true }),
+        );
+}
+
+/** A stop as riders tell it apart, its name and code: "Piotrkowska 01" */
+export function stopName(stop?: Pick<Stop, "name" | "variant">): string {
+    return [stop?.name, stop?.variant].filter(Boolean).join(" ");
 }
 
 function listEntry(departure: Departure, date: Temporal.PlainDate, timeZone: string): TimetableListEntry {

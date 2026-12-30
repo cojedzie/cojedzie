@@ -497,6 +497,12 @@ only the stop's slug; vue-router takes the provider from the current route. Its 
 the stop, shortened runs included, so the dialog loads the stop's details itself (the default `destinations=all`)
 rather than taking the main ones of the `StopPickerEntry` it opens from, which it shows until they load.
 
+**Which stop a run leaves from**, in a multi-stop timetable: the per-line views have a block per line and stop
+(`buildLineLists` and `buildLineTimetables` group by both, ordered by symbol, then stop; a day of one stop has one block
+per line, as before), and given `show-stops` (`StopTimetable`'s) a block's heading names its stop after the
+destination (`TimetableLineHeading`'s `stop`); the combined views name the stop under the destination in the tooltip
+of a run tapped, and in its `aria-label`. Story: `Timetable/StopTimetable` › Several Stops.
+
 The view is remembered app-wide in the `timetable-settings` store, once for every page: `view` stays `null` until a
 rider picks one, and until then every stop shows hour rows, whole or limited to any lines (remembering a view per kind
 of page was confusing in use, and choosing lines shouldn't change it). `grouping` defaults to `line`. The page has the section background of the departures board
