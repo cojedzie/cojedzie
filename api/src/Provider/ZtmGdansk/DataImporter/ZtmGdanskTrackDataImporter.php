@@ -250,7 +250,8 @@ class ZtmGdanskTrackDataImporter extends AbstractDataImporter
     {
         $this->upserter->upsert(
             table: 'track',
-            rows: [$trackId => $trip],
+            // the kind is the provider's again, what the import derived before is derived anew
+            rows: [$trackId => [...$trip, 'metadata' => null]],
             providerId: ZtmGdanskProvider::IDENTIFIER,
             import: $event->import,
         );

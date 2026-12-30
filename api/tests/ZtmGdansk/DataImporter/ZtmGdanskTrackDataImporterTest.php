@@ -99,6 +99,20 @@ final class ZtmGdanskTrackDataImporterTest extends ImporterTestCase
         ], $this->connection->fetchAllNumeric('SELECT id, kind FROM track ORDER BY id'));
     }
 
+    public function testKindFromTheTripReplacesADerivedOne(): void
+    {
+        $this->import($this->event, [$this->trip(1, type: 'UNKNOWN')], [$this->stopInTrip(1, 100, 1)]);
+        $this->connection->executeStatement('UPDATE track SET kind = \'main\', metadata = \'{"kind_derived":true}\'');
+
+        // the agency now names its main tracks, so this one is no longer derived
+        $this->import($this->event, [$this->trip(1, type: 'MAIN')], [$this->stopInTrip(1, 100, 1)]);
+
+        $this->assertSame(
+            [['trojmiasto::R6T1V1', 'main', null]],
+            $this->connection->fetchAllNumeric('SELECT id, kind, metadata FROM track ORDER BY id'),
+        );
+    }
+
     public function testTrackStopsAreOrderedAndRenumbered(): void
     {
         $this->import($this->event, [$this->trip(1), $this->trip(2)], [

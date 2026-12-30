@@ -23,12 +23,13 @@ namespace App\Entity;
 use App\Dto\Fillable;
 use App\Dto\FillTrait;
 use App\Dto\TrackKind;
+use App\Repository\TrackEntityRepository;
 use App\Utility\IterableUtils;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: TrackEntityRepository::class)]
 #[ORM\Table('track')]
 #[ORM\Index(columns: ['valid_to'])]
 class TrackEntity implements Entity, Fillable, ValidityAwareInterface, MetadataAwareInterface
