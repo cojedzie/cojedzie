@@ -10,7 +10,7 @@
                         <span class="field-name" aria-hidden="true">Widok</span>
                         <ui-toggle-group v-model="view" :options="views" label="Widok" size="small" />
                     </div>
-                    <div v-if="!lineFixed" class="field">
+                    <div class="field">
                         <span class="field-name" aria-hidden="true">Grupowanie</span>
                         <ui-toggle-group v-model="grouping" :options="groupings" label="Grupowanie" size="small" />
                     </div>
@@ -82,8 +82,6 @@ const props = defineProps<{
     timeZone: string;
     /** The days the timetable has, the date picker's limits */
     range?: TimetableRange;
-    /** The stop's timetable of one line: the grouping is moot, and its switch hidden */
-    lineFixed?: boolean;
     /** The next day is being fetched: the departures given stay shown, dimmed, until it comes, so the page keeps its
      * height and its scroll; with none it says it is loading */
     loading?: boolean;
@@ -111,8 +109,7 @@ const groupings: UiToggleGroupOption<StopTimetableGrouping>[] = [
     { value: "combined", label: "Razem" },
 ];
 
-// with one line both groupings look the same: its own table reads better
-const perLine = computed(() => props.lineFixed || grouping.value === "line");
+const perLine = computed(() => grouping.value === "line");
 
 // the key of the first run not gone yet; the views mark it with `data-nearest`
 const nearest = computed(() => {

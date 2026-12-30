@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from "vue-router";
 import StopTimetablePage from "@/pages/StopTimetablePage.vue";
@@ -16,7 +16,6 @@ const six = line("l6", "6");
 const eight = line("l8", "8");
 
 const strzyza = { id: "d2", name: "Strzyża PKM" };
-const wrzeszcz = { id: "d3", name: "Wrzeszcz" };
 
 const stop = {
     id: "s1",
@@ -42,11 +41,11 @@ const stubs = {
     LineSymbol: { props: ["line"], template: "<span class='symbol'>{{ line.symbol }}</span>" },
     StopTimetable: {
         name: "StopTimetable",
-        props: ["departures", "date", "view", "grouping", "lineFixed", "now", "loading", "lineTo"],
+        props: ["departures", "date", "view", "grouping", "now", "loading", "lineTo"],
         emits: ["update:date", "update:view", "update:grouping"],
-        template: `<div class="timetable" :data-date="date.toString()" :data-view="view" :data-line-fixed="!!lineFixed">
+        template: `<div class="timetable" :data-date="date.toString()" :data-view="view">
             <button class="next-day" @click="$emit('update:date', date.add({ days: 1 }))" />
-            <button class="hours" @click="$emit('update:view', 'hours')" />
+            <button class="list" @click="$emit('update:view', 'list')" />
         </div>`,
     },
 };
@@ -54,8 +53,7 @@ const stubs = {
 const page = { template: "<div />" };
 const baseRoutes: RouteRecordRaw[] = [
     { path: "/:provider/timetable/:stop", name: "timetable-stop", component: page },
-    { path: "/:provider/timetable/:stop/lines/:line([^,/]+)", name: "timetable-stop-line", component: page },
-    { path: "/:provider/timetable/:stop/lines/:lines([^/]*,[^/]*)", name: "timetable-stop-lines", component: page },
+    { path: "/:provider/timetable/:stop/lines/:lines", name: "timetable-stop-lines", component: page },
 ];
 
 async function mountPage(path: string, { routes = baseRoutes, details = provider as unknown } = {}) {
@@ -72,9 +70,6 @@ async function mountPage(path: string, { routes = baseRoutes, details = provider
 
     return { wrapper, router };
 }
-
-/** The link to the line's route, if the page shows one */
-const routeLink = (wrapper: VueWrapper) => wrapper.findAll("a").find(link => link.text() === "Trasa");
 
 const notFound = { response: { status: 404 } };
 
@@ -128,9 +123,13 @@ describe("StopTimetablePage", () => {
     });
 
     it("opens a stop by its slug, asking for the rest by its id", async () => {
-        get.mockImplementation(async (endpoint: string) =>
-            endpoint === "v1_stop_details" ? { data: { ...stop, slug: "brama-wyzynna-01" } } : { data: [] },
-        );
+        get.mockImplementation(async (endpoint: string) => {
+            if (endpoint === "v1_line_details") {
+                throw notFound;
+            }
+
+            return endpoint === "v1_stop_details" ? { data: { ...stop, slug: "brama-wyzynna-01" } } : { data: [] };
+        });
 
         const { router } = await mountPage("/trojmiasto/timetable/brama-wyzynna-01/lines/l6?date=2026-11-13");
 
@@ -261,22 +260,18 @@ describe("StopTimetablePage", () => {
         expect(timetableQueries()).toEqual([expect.objectContaining({ date: today, offset: 0 })]);
         expect(timetableQueries()[0]).not.toHaveProperty("line");
         expect(wrapper.find(".timetable").attributes("data-date")).toBe(today);
-        expect(wrapper.find(".timetable").attributes("data-line-fixed")).toBe("false");
     });
 
-    it("shows one line's day on the line's route", async () => {
-        const { wrapper } = await mountPage("/trojmiasto/timetable/s1/lines/l6?date=2026-11-13");
+    it("shows one line's day", async () => {
+        await mountPage("/trojmiasto/timetable/s1/lines/l6?date=2026-11-13");
 
         expect(timetableQueries()).toEqual([expect.objectContaining({ date: "2026-11-13", line: "l6" })]);
-        expect(wrapper.find(".timetable").attributes("data-line-fixed")).toBe("true");
     });
 
     it("shows the day of the lines a stop's timetable is limited to, keeping them with another date", async () => {
         const { wrapper, router } = await mountPage("/trojmiasto/timetable/s1/lines/l6,l8?date=2026-11-13");
 
         expect(timetableQueries()).toEqual([expect.objectContaining({ date: "2026-11-13", line: "l6,l8" })]);
-        // several lines are grouped as the rider likes, like all of them
-        expect(wrapper.find(".timetable").attributes("data-line-fixed")).toBe("false");
 
         await wrapper.find(".next-day").trigger("click");
         await flushPromises();
@@ -285,7 +280,7 @@ describe("StopTimetablePage", () => {
         expect(timetableQueries()[1]).toMatchObject({ date: "2026-11-14", line: "l6,l8" });
     });
 
-    it("leads from each line's table of a stop to the line at the stop, on the same day", async () => {
+    it("leads from each line's table to the stop limited to the line, on the same day", async () => {
         const { wrapper, router } = await mountPage("/trojmiasto/timetable/s1/lines/l6,l8?date=2026-11-13");
         const lineTo = wrapper.findComponent({ name: "StopTimetable" }).props("lineTo");
 
@@ -293,9 +288,10 @@ describe("StopTimetablePage", () => {
         // a shift, ctrl or cmd click toggles the line among the ones shown
         expect(router.resolve(lineTo(six, true)).fullPath).toBe("/trojmiasto/timetable/s1/lines/l8?date=2026-11-13");
 
-        // a line at a stop is the line's own table already
-        const atLine = await mountPage("/trojmiasto/timetable/s1/lines/l6");
-        expect(atLine.wrapper.findComponent({ name: "StopTimetable" }).props("lineTo")).toBeUndefined();
+        // one line's table toggles a second line in the same way
+        const one = await mountPage("/trojmiasto/timetable/s1/lines/l6");
+        const oneTo = one.wrapper.findComponent({ name: "StopTimetable" }).props("lineTo");
+        expect(one.router.resolve(oneTo(eight, true)).fullPath).toBe("/trojmiasto/timetable/s1/lines/l6,l8");
     });
 
     it("puts another date picked in the URL and fetches its day", async () => {
@@ -309,23 +305,22 @@ describe("StopTimetablePage", () => {
         expect(wrapper.find(".timetable").attributes("data-date")).toBe("2026-11-14");
     });
 
-    it("shows a stop as a list and a line as hour rows until a view is picked", async () => {
-        const stop = await mountPage("/trojmiasto/timetable/s1?date=2026-11-13");
-        expect(stop.wrapper.find(".timetable").attributes("data-view")).toBe("list");
-
-        const line = await mountPage("/trojmiasto/timetable/s1/lines/l6?date=2026-11-13");
-        expect(line.wrapper.find(".timetable").attributes("data-view")).toBe("hours");
+    it("shows hour rows until a view is picked, for a whole stop, one line or several", async () => {
+        for (const path of ["s1", "s1/lines/l6", "s1/lines/l6,l8"]) {
+            const { wrapper } = await mountPage(`/trojmiasto/timetable/${path}?date=2026-11-13`);
+            expect(wrapper.find(".timetable").attributes("data-view")).toBe("hours");
+        }
     });
 
     it("remembers the view picked, for stops and lines alike", async () => {
         const { wrapper, router } = await mountPage("/trojmiasto/timetable/s1/lines/l6?date=2026-11-13");
 
-        await wrapper.find(".hours").trigger("click");
+        await wrapper.find(".list").trigger("click");
         await router.push("/trojmiasto/timetable/s1?date=2026-11-13");
         await flushPromises();
 
-        expect(useTimetableSettingsStore().view).toBe("hours");
-        expect(wrapper.find(".timetable").attributes("data-view")).toBe("hours");
+        expect(useTimetableSettingsStore().view).toBe("list");
+        expect(wrapper.find(".timetable").attributes("data-view")).toBe("list");
     });
 
     it("says so when the provider has no timetable", async () => {
@@ -336,41 +331,5 @@ describe("StopTimetablePage", () => {
         expect(wrapper.find(".timetable").exists()).toBe(false);
         expect(wrapper.find(".no-timetable").exists()).toBe(true);
         expect(timetableQueries()).toEqual([]);
-    });
-
-    describe("with the line page", () => {
-        const routes = [
-            ...baseRoutes,
-            { path: "/:provider/timetable/lines/:line", name: "timetable-line", component: page },
-        ];
-
-        beforeEach(() => {
-            const fallback = get.getMockImplementation()!;
-            get.mockImplementation(async (endpoint: string, options: unknown) =>
-                endpoint === "v1_stop_tracks"
-                    ? {
-                          data: [
-                              { order: 1, track: { id: "t6-short", kind: "side", line: six, destination: wrzeszcz } },
-                              { order: 2, track: { id: "t8", kind: "main", line: eight } },
-                              { order: 3, track: { id: "t6", kind: "main", line: six, destination: strzyza } },
-                          ],
-                      }
-                    : fallback(endpoint, options),
-            );
-        });
-
-        it("links a line to its route through the stop, preferring a main track", async () => {
-            const { wrapper } = await mountPage("/trojmiasto/timetable/s1/lines/l6", { routes });
-
-            expect(routeLink(wrapper)?.attributes("href")).toBe("/trojmiasto/timetable/lines/l6?track=t6");
-        });
-
-        it("keeps the track in the URL when it runs through the stop", async () => {
-            const kept = await mountPage("/trojmiasto/timetable/s1/lines/l6?track=t6-short", { routes });
-            expect(routeLink(kept.wrapper)?.attributes("href")).toBe("/trojmiasto/timetable/lines/l6?track=t6-short");
-
-            const elsewhere = await mountPage("/trojmiasto/timetable/s1/lines/l6?track=t8", { routes });
-            expect(routeLink(elsewhere.wrapper)?.attributes("href")).toBe("/trojmiasto/timetable/lines/l6?track=t6");
-        });
     });
 });

@@ -30,6 +30,7 @@ import {
     timetableDateQuery,
     timetableLinesFromParams,
     timetableTitle,
+    timetableSideLine,
     toggleLine,
 } from "@/timetable";
 
@@ -106,10 +107,10 @@ describe("toggleLine", () => {
 });
 
 describe("stopLinesRoute", () => {
-    it("is the line at the stop for one line, the stop limited to several, the whole stop for none", () => {
+    it("is the stop limited to the lines, one or several, the whole stop for none", () => {
         expect(stopLinesRoute("p", "s", ["2"], "2026-11-13")).toEqual({
-            name: "timetable-stop-line",
-            params: { provider: "p", stop: "s", line: "2" },
+            name: "timetable-stop-lines",
+            params: { provider: "p", stop: "s", lines: "2" },
             query: { date: "2026-11-13" },
         });
         expect(stopLinesRoute("p", "s", ["2", "8"])).toEqual({
@@ -122,6 +123,36 @@ describe("stopLinesRoute", () => {
             params: { provider: "p", stop: "s" },
             query: {},
         });
+    });
+});
+
+describe("timetableSideLine", () => {
+    const line = (name: string) => ({ name: "timetable-line", params: { line: name } });
+    const stop = (lines?: string) => ({
+        name: lines ? "timetable-stop-lines" : "timetable-stop",
+        params: lines ? { stop: "s", lines } : { stop: "s" },
+    });
+
+    it("is the line of a line's page, whatever was shown", () => {
+        expect(timetableSideLine(line("8"))).toBe("8");
+        expect(timetableSideLine(line("8"), null)).toBe("8");
+        expect(timetableSideLine(line("8"), "2")).toBe("8");
+    });
+
+    it("keeps what was shown on a stop, whichever lines it shows", () => {
+        expect(timetableSideLine(stop("2,11"), "8")).toBe("8");
+        expect(timetableSideLine(stop(), "8")).toBe("8");
+        expect(timetableSideLine(stop("8"), null)).toBeNull();
+    });
+
+    it("shows the route of a stop opened afresh on exactly one line, otherwise the search", () => {
+        expect(timetableSideLine(stop("8"))).toBe("8");
+        expect(timetableSideLine(stop("2,8"))).toBeNull();
+        expect(timetableSideLine(stop())).toBeNull();
+    });
+
+    it("is the search on the search", () => {
+        expect(timetableSideLine({ name: "timetable", params: {} }, "8")).toBeNull();
     });
 });
 

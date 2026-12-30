@@ -10,7 +10,6 @@ type Args = {
     departures: Departure[];
     view?: StopTimetableView;
     grouping?: StopTimetableGrouping;
-    lineFixed?: boolean;
 };
 
 export default {
@@ -49,7 +48,6 @@ const render: Story["render"] = args => ({
             :departures="args.departures"
             :time-zone="timeZone"
             :range="range"
-            :line-fixed="args.lineFixed"
         />
     `,
 });
@@ -67,12 +65,11 @@ export const Settings: Story = {
 
 export const Hours: Story = { render, args: { view: "hours" } };
 
-/** One line at the stop: no grouping to choose in the settings */
-export const FixedLine: Story = {
+/** The stop limited to one line: the same settings as for several */
+export const OneLine: Story = {
     render,
     args: {
         departures: ofLine(between(liveDay, "06:00", "11:00"), lines.six),
-        lineFixed: true,
         view: "hours",
     },
 };

@@ -69,19 +69,42 @@ export function toggleLine(shown: string[], line: string, order: string[] = []):
 }
 
 /**
- * Where a stop's timetable of the lines is: none, the whole stop (`/:stop`); one, the line at the stop next to the
- * line's page (`/:stop/lines/8`); several, the stop limited to them, separated by commas (`/:stop/lines/2,8`).
+ * Where a stop's timetable of the lines is: none, the whole stop (`/:stop`); one or several, the stop limited to them,
+ * separated by commas (`/:stop/lines/8`, `/:stop/lines/2,8`), one page whatever their number.
  */
 export function stopLinesRoute(provider: string, stop: string, lines: string[], date?: string) {
     const query = date ? { date } : {};
 
-    if (lines.length === 0) {
-        return { name: "timetable-stop", params: { provider, stop }, query };
+    return lines.length === 0
+        ? { name: "timetable-stop", params: { provider, stop }, query }
+        : { name: "timetable-stop-lines", params: { provider, stop, lines: lines.join(",") }, query };
+}
+
+/**
+ * The line whose route the timetable's side column shows (as the route names it), `null` for the search. It depends on
+ * how the rider got to the page, not on the number of lines: a line's page shows its route, a stop keeps what the side
+ * showed before (`shown`), so ticking lines never swaps the column. A stop opened afresh (`shown` undefined) shows the
+ * route when it is limited to exactly one line, otherwise the search; so does the search itself.
+ */
+export function timetableSideLine(
+    route: { name?: unknown; params: { line?: unknown; lines?: unknown; stop?: unknown } },
+    shown?: string | null,
+): string | null {
+    if (route.name === "timetable-line") {
+        return typeof route.params.line === "string" ? route.params.line : null;
     }
 
-    return lines.length === 1
-        ? { name: "timetable-stop-line", params: { provider, stop, line: lines[0] }, query }
-        : { name: "timetable-stop-lines", params: { provider, stop, lines: lines.join(",") }, query };
+    if (route.params.stop === undefined) {
+        return null;
+    }
+
+    if (shown !== undefined) {
+        return shown;
+    }
+
+    const lines = timetableLinesFromParams(route.params);
+
+    return lines.length === 1 ? lines[0] : null;
 }
 
 /**

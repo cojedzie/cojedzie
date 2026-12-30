@@ -19,8 +19,7 @@ const router = createRouter({
         { path: "/:provider/timetable", name: "timetable", component: page },
         { path: "/:provider/timetable/lines/:line", name: "timetable-line", component: page },
         { path: "/:provider/timetable/:stop", name: "timetable-stop", component: page },
-        { path: "/:provider/timetable/:stop/lines/:line([^,/]+)", name: "timetable-stop-line", component: page },
-        { path: "/:provider/timetable/:stop/lines/:lines([^/]*,[^/]*)", name: "timetable-stop-lines", component: page },
+        { path: "/:provider/timetable/:stop/lines/:lines", name: "timetable-stop-lines", component: page },
     ],
 });
 router.push("/trojmiasto");

@@ -1,14 +1,5 @@
 <template>
     <article class="stop-timetable-page">
-        <!-- the stop and the line are named by the page's heading, the stop's lines under it; on a phone, where the
-             line page is hidden next to the stop, a line at a stop adds the way to it -->
-        <header v-if="lineId && shownRoute" class="header">
-            <router-link :to="shownRoute" class="route-link">
-                <ui-icon icon="destination" />
-                Trasa
-            </router-link>
-        </header>
-
         <template v-if="ready">
             <p v-if="!range" class="no-timetable">Ten przewoźnik nie udostępnia rozkładu jazdy.</p>
             <p v-else-if="failed" class="failed">Nie udało się wczytać rozkładu jazdy.</p>
@@ -21,9 +12,8 @@
                 :loading="loading"
                 :time-zone="provider.timezone"
                 :range="range"
-                :line-fixed="lines.length === 1"
                 :now="seenAt"
-                :line-to="lineId ? undefined : lineAtStop"
+                :line-to="lineAtStop"
             />
         </template>
     </article>
@@ -36,7 +26,6 @@ import { storeToRefs } from "pinia";
 import api from "@/api";
 import {
     convertTimetableRange,
-    isLineParam,
     isStopParam,
     lineParam,
     stopParam,
@@ -49,7 +38,6 @@ import {
 import {
     canonicalLineParams,
     canonicalStopParams,
-    chooseTrack,
     fetchLineDetails,
     fetchStopTracks,
     fetchTimetableDay,
@@ -65,13 +53,10 @@ import {
     type FormerLines,
 } from "@/timetable";
 import { Temporal } from "@/time";
-import { BREADCRUMB_HOLD_MS } from "@/composables/useBreadcrumbs";
-import { useHeld } from "@/composables/useHeld";
 import { useToday } from "@/composables/useToday";
 import { useSelectionStore } from "@/stores/selection";
 import { useTimetableSettingsStore } from "@/stores/timetable-settings";
 import StopTimetable from "@/components/timetable/StopTimetable.vue";
-import UiIcon from "@/components/ui/UiIcon.vue";
 
 defineOptions({ name: "StopTimetablePage" });
 
@@ -87,9 +72,8 @@ const { provider } = storeToRefs(useSelectionStore());
 const providerId = computed(() => route.params.provider as string);
 /** The stop as the URL names it: by its slug, or by its id until the page replaces it */
 const stopName = computed(() => route.params.stop as string);
-const lineId = computed(() => route.params.line as string | undefined);
-/** The lines shown as the URL names them: the line of a line at a stop, the ones a stop's timetable is limited to
- * (`:lines`), or none for all of them */
+/** The lines shown as the URL names them: the ones a stop's timetable is limited to (`:lines`), or none for all of
+ * them */
 const namedLines = computed(() => timetableLinesFromParams(route.params));
 /** The lines of the stop, once its tracks are loaded */
 const stopLines = computed(() => linesOfStop(tracks.value ?? []).map(({ line }) => line));
@@ -100,8 +84,8 @@ const lines = computed(() => lineParams(namedLines.value, stopLines.value, forme
 /** The ids of the lines shown, which the API is asked for */
 const shownIds = computed(() => lineIds(namedLines.value, stopLines.value, formerLines.value));
 
-// on a stop's lines, each line's table leads to the line at the stop, or toggles it among the lines shown (a shift,
-// ctrl or cmd click), on the same day
+// each line's table leads to the stop limited to the line, or toggles it among the lines shown (a shift, ctrl or cmd
+// click), on the same day
 const lineAtStop = (line: Line, toggle = false): RouteLocationRaw =>
     stopLinesRoute(
         providerId.value,
@@ -123,10 +107,10 @@ const date = computed({
     },
 });
 
-// until a view is picked, a stop's lines read best as a list, one line's day as hour rows, like the one printed at
-// the stop; the view picked is remembered for both
+// until a view is picked, hour rows, like the timetable printed at the stop, whatever the lines shown, so choosing them
+// doesn't change the view; the view picked is remembered for every stop
 const view = computed({
-    get: () => settings.view ?? (lineId.value ? "hours" : "list"),
+    get: () => settings.view ?? "hours",
     set: view => settings.update({ view }),
 });
 
@@ -257,31 +241,6 @@ watch(
     },
     { immediate: true },
 );
-
-// the line's track at this stop, as the line page shows it: the one in the URL when it runs through this stop,
-// otherwise the line's first track through it, main before side; all the stop's tracks run through it
-const track = computed(() => {
-    const lineTracks = (tracks.value ?? []).filter(track => isLineParam(track.line, lineId.value));
-    return chooseTrack(lineTracks, { query: route.query.track });
-});
-
-// the line page on that track
-const trackRoute = computed((): RouteLocationRaw | null => {
-    const shown = track.value;
-
-    if (!shown || !router.hasRoute("timetable-line")) {
-        return null;
-    }
-
-    return {
-        name: "timetable-line",
-        params: { provider: providerId.value, line: lineParam(shown.line) },
-        query: { track: shown.id },
-    };
-});
-
-// like the heading, the link stays while the next stop's tracks load, rather than leaving the page shorter for a moment
-const shownRoute = useHeld(trackRoute, BREADCRUMB_HOLD_MS);
 </script>
 
 <style scoped>
@@ -289,27 +248,6 @@ const shownRoute = useHeld(trackRoute, BREADCRUMB_HOLD_MS);
 
 .stop-timetable-page {
     @apply section-surface;
-}
-
-/* on a phone only, from md the line page is next to the stop; as far from the timetable as the page's header is from
-   the columns */
-.header {
-    display: flex;
-    margin-block-end: --spacing(6);
-    font-size: var(--text-sm);
-
-    @variant md {
-        display: none;
-    }
-}
-
-/* a 44px tap target */
-.route-link {
-    display: inline-flex;
-    gap: --spacing(1);
-    align-items: center;
-    min-block-size: --spacing(11);
-    margin-inline-start: auto;
 }
 
 .no-timetable,

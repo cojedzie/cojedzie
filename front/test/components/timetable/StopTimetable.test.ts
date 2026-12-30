@@ -81,13 +81,6 @@ describe("StopTimetable", () => {
         expect(wrapper.findAll(".toggle").every(toggle => toggle.element.closest(".settings"))).toBe(true);
     });
 
-    it("has no grouping to choose for one line, and shows it per line", () => {
-        const wrapper = mountTimetable({ lineFixed: true, grouping: "combined" });
-
-        expect(wrapper.find("[data-label=Grupowanie]").exists()).toBe(false);
-        expect(shown(wrapper)).toEqual(["list-per-line"]);
-    });
-
     it("says the day is loading until it has come", () => {
         const wrapper = mountTimetable({ departures: [], loading: true });
 
