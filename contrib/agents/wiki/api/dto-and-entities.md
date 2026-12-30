@@ -25,7 +25,19 @@ Every entity implements `Entity` (which extends `Dto\Referable`) and gets `Provi
 `ProviderEntity`). Imported entities also use `ImportedTrait` (`import_id` → `ImportEntity`), which is what the
 `?import=` filter queries.
 
-## Slugs
+## Metadata
+
+What the import keeps about an entity for its own use, a flag or value derived from the provider's data that doesn't
+deserve a column, goes in its **metadata** (ADR 0049): `MetadataAwareInterface` (`getMetadata()`, `setMetadata()`)
+with `MetadataTrait`, a nullable JSON `metadata` column, `NULL` when empty. Only `track` has it so far.
+
+- `Entity\Metadata` is a value, like a read-only parameter bag: `has()`, `get($key, $default)`, `all()`, `isEmpty()`,
+  and `with()` / `without()` returning a changed copy. An entity sees a change only through `setMetadata()`, so
+  Doctrine, which compares the stored array, notices it.
+- Values are JSON-serializable; keys are named by the code that writes them, as a constant of that class.
+- DTOs, converters and the API never read metadata. JSON isn't queried in SQL (it differs between SQLite, MariaDB and
+  Postgres): select by other columns and read the metadata in PHP.
+
 
 A **slug** stands in for the id in the frontend's URLs (`/trojmiasto/timetable/piotrkowska-02`): ASCII,
 lowercase, words separated by dashes, Polish letters transliterated (`Łostowice` → `lostowice`). Stops have one

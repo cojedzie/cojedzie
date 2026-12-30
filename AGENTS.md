@@ -53,7 +53,7 @@ Before working on a task, read the page(s) matching its topic. Pages are split i
 | The agent's workflow, its triggers, prompts and runner | `contrib/agents/wiki/infra/agent.md` |
 | API controllers, providers, request flow (overview) | `contrib/agents/wiki/api/architecture.md` |
 | Query parameters, requirements, bindings, filter handlers, embeds | `contrib/agents/wiki/api/filtering.md` |
-| DTOs, entities, ids, converters, serialization groups | `contrib/agents/wiki/api/dto-and-entities.md` |
+| DTOs, entities, ids, metadata, converters, serialization groups | `contrib/agents/wiki/api/dto-and-entities.md` |
 | Collections, kadet/functional, php-ds | `contrib/agents/wiki/api/collections.md` |
 | `app:update`, importers, entities, migrations | `contrib/agents/wiki/api/data-import.md` |
 | Departure history, recorder, ClickHouse | `contrib/agents/wiki/api/departure-history.md` |
