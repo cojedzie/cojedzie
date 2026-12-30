@@ -152,6 +152,21 @@ describe("lines named by their slugs", () => {
         expect(lineIds(["8", "8-2", "t::n1", "x"], lines)).toEqual(["t::8", "8", "t::n1", "x"]);
     });
 
+    it("reads a param as the slug first, then as a former slug the API resolved, then as the id", () => {
+        const former = {
+            eight: { id: "t::8", slug: "8" },
+            "t::old": { id: "t::n1", slug: "n1" },
+            n1: { id: "8", slug: "8-2" },
+        };
+
+        expect(lineParams(["eight", "t::old", "n1", "x"], lines, former)).toEqual(["8", "n1", "n1", "x"]);
+        expect(lineIds(["eight", "t::old"], lines, former)).toEqual(["t::8", "t::n1"]);
+        expect(canonicalLineParams({ stop: "s", lines: "n1,eight" }, lines, former)).toEqual({
+            stop: "s",
+            lines: "n1,8",
+        });
+    });
+
     it("replaces the ids of the lines of a page, whichever of the line params it has", () => {
         expect(canonicalLineParams({ stop: "s", line: "t::n1" }, lines)).toEqual({ stop: "s", line: "n1" });
         expect(canonicalLineParams({ stop: "s", lines: "t::8,n1" }, lines)).toEqual({ stop: "s", lines: "8,n1" });

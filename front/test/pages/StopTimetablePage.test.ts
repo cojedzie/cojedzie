@@ -76,6 +76,8 @@ async function mountPage(path: string, { routes = baseRoutes, details = provider
 /** The link to the line's route, if the page shows one */
 const routeLink = (wrapper: VueWrapper) => wrapper.findAll("a").find(link => link.text() === "Trasa");
 
+const notFound = { response: { status: 404 } };
+
 const timetableQueries = () =>
     get.mock.calls.filter(([endpoint]) => endpoint === "v1_stop_timetable").map(([, options]) => options.query);
 
@@ -93,6 +95,8 @@ describe("StopTimetablePage", () => {
                             { order: 2, track: { id: "t6", line: six, destination: strzyza } },
                         ],
                     };
+                case "v1_line_details":
+                    throw notFound;
                 default:
                     return { data: [] };
             }
@@ -133,7 +137,7 @@ describe("StopTimetablePage", () => {
         // a node that can look a stop up by its slug
         expect(get).toHaveBeenCalledWith(
             "v1_stop_details",
-            expect.objectContaining({ version: "^1.3", params: { stop: "brama-wyzynna-01" } }),
+            expect.objectContaining({ version: "^1.4", params: { stop: "brama-wyzynna-01" } }),
         );
         expect(get).toHaveBeenCalledWith("v1_stop_tracks", expect.objectContaining({ params: { stop: "s1" } }));
         expect(get).toHaveBeenCalledWith("v1_stop_timetable", expect.objectContaining({ params: { stop: "s1" } }));
@@ -146,6 +150,10 @@ describe("StopTimetablePage", () => {
         // the stop opened before, from a node without slugs
         const oliwa = { id: "s9", name: "Oliwa", variant: "01" };
         get.mockImplementation(async (endpoint: string, { params }) => {
+            if (endpoint === "v1_line_details") {
+                throw notFound;
+            }
+
             if (endpoint !== "v1_stop_details") {
                 return { data: [] };
             }
@@ -207,6 +215,43 @@ describe("StopTimetablePage", () => {
                 .map(query => query.line),
         ).toEqual(expect.arrayContaining(["l6"]));
         expect(timetableQueries().map(query => query.line)).not.toContain("6");
+    });
+
+    it("replaces a line named by a slug it had before it was renamed with its slug, as the API resolves it", async () => {
+        get.mockImplementation(async (endpoint: string, { params }) => {
+            switch (endpoint) {
+                case "v1_stop_details":
+                    return { data: { ...stop, slug: "brama-wyzynna-01" } };
+                case "v1_stop_tracks":
+                    return {
+                        data: [
+                            { order: 1, track: { id: "t8", line: { ...eight, slug: "8" } } },
+                            { order: 2, track: { id: "t6", line: { ...six, slug: "6" }, destination: strzyza } },
+                        ],
+                    };
+                case "v1_line_details":
+                    if (params.line === "n6") {
+                        return { data: { ...six, slug: "6" } };
+                    }
+
+                    throw notFound;
+                default:
+                    return { data: [] };
+            }
+        });
+
+        const { router } = await mountPage("/trojmiasto/timetable/brama-wyzynna-01/lines/8,n6,x?date=2026-11-13");
+
+        // only the params naming none of the stop's lines are asked about, with a node that knows former slugs
+        expect(get.mock.calls.filter(([endpoint]) => endpoint === "v1_line_details")).toEqual([
+            ["v1_line_details", { version: "^1.2", params: { line: "n6" } }],
+            ["v1_line_details", { version: "^1.2", params: { line: "x" } }],
+        ]);
+        expect(router.currentRoute.value.fullPath).toBe(
+            "/trojmiasto/timetable/brama-wyzynna-01/lines/8,6,x?date=2026-11-13",
+        );
+        // the line's timetable is asked for by its id from the start, never by the former slug
+        expect([...new Set(timetableQueries().map(query => query.line))]).toEqual(["l8,l6,x"]);
     });
 
     it("shows a stop's day of all lines, today without a date", async () => {

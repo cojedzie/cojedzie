@@ -98,12 +98,34 @@ export function canonicalStopParams<Params extends { stop?: unknown }>(
 }
 
 /**
- * The line params as the URLs name the lines (`lineParam`, the slug): the ones naming a known line by its id, or by the
- * slug it has now, turned to it; unknown ones stay as they are.
+ * The lines the API named by a former slug (a line renamed since the link was made), by that slug. Only the API knows
+ * them, so a page asks it about a param that names none of the lines it has.
  */
-export function lineParams(params: string[], lines: Pick<Line, "id" | "slug">[]): string[] {
+export type FormerLines = Record<string, Pick<Line, "id" | "slug">>;
+
+/**
+ * The line a param names, as the API resolves it: the line whose slug it is, the one it is a former slug of, or the one
+ * whose id it is.
+ */
+function namedLine(
+    param: string,
+    lines: Pick<Line, "id" | "slug">[],
+    former: FormerLines,
+): Pick<Line, "id" | "slug"> | undefined {
+    return (
+        lines.find(known => param === known.slug) ??
+        (Object.hasOwn(former, param) ? former[param] : undefined) ??
+        lines.find(known => param === known.id)
+    );
+}
+
+/**
+ * The line params as the URLs name the lines (`lineParam`, the slug): the ones naming a known line by its id, by a
+ * former slug, or by the slug it has now, turned to it; unknown ones stay as they are.
+ */
+export function lineParams(params: string[], lines: Pick<Line, "id" | "slug">[], former: FormerLines = {}): string[] {
     return params.map(param => {
-        const line = lines.find(known => param === known.slug) ?? lines.find(known => param === known.id);
+        const line = namedLine(param, lines, former);
 
         return line ? lineParam(line) : param;
     });
@@ -111,24 +133,23 @@ export function lineParams(params: string[], lines: Pick<Line, "id" | "slug">[])
 
 /**
  * The ids of the lines the params name, for requests; a param that names no known line is passed as it is. A slug wins
- * over an id that looks the same.
+ * over a former slug, which wins over an id that looks the same.
  */
-export function lineIds(params: string[], lines: Pick<Line, "id" | "slug">[]): string[] {
-    return params.map(
-        param => (lines.find(known => param === known.slug) ?? lines.find(known => param === known.id))?.id ?? param,
-    );
+export function lineIds(params: string[], lines: Pick<Line, "id" | "slug">[], former: FormerLines = {}): string[] {
+    return params.map(param => namedLine(param, lines, former)?.id ?? param);
 }
 
 /**
  * The params of a page naming its lines (`:line` or `:lines`) as its URLs do (`lineParam`, the slug), the others kept;
- * none when they already do. A page opened by a line's id is replaced by them.
+ * none when they already do. A page opened by a line's id or a former slug is replaced by them.
  */
 export function canonicalLineParams<Params extends { line?: unknown; lines?: unknown }>(
     params: Params,
     lines: Pick<Line, "id" | "slug">[],
+    former: FormerLines = {},
 ): Params | null {
     const given = timetableLinesFromParams(params);
-    const canonical = lineParams(given, lines);
+    const canonical = lineParams(given, lines, former);
 
     if (canonical.join(",") === given.join(",")) {
         return null;
@@ -137,6 +158,11 @@ export function canonicalLineParams<Params extends { line?: unknown; lines?: unk
     return typeof params.line === "string"
         ? { ...params, line: canonical[0] }
         : { ...params, lines: canonical.join(",") };
+}
+
+/** The params that name none of the lines by their slug or id: former slugs, or lines the stop doesn't have */
+export function unknownLineParams(params: string[], lines: Pick<Line, "id" | "slug">[]): string[] {
+    return params.filter(param => !lines.some(line => param === line.slug || param === line.id));
 }
 
 function parseDate(value: unknown): Temporal.PlainDate | undefined {

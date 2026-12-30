@@ -117,7 +117,7 @@ describe("fetching a line", () => {
         const api = client(async () => ({ data: six }));
 
         expect(await fetchLine(api as never, "l6")).toEqual({ line: six, tracks });
-        expect(api.get).toHaveBeenCalledWith("v1_line_details", { version: "^1.1", params: { line: "l6" } });
+        expect(api.get).toHaveBeenCalledWith("v1_line_details", { version: "^1.2", params: { line: "l6" } });
         expect(api.get).toHaveBeenCalledWith("v1_track_list", {
             version: "^1.1",
             query: { line: "l6", embed: "stops", limit: 100 },
@@ -129,7 +129,7 @@ describe("fetching a line", () => {
 
         await fetchLine(api as never, "n6");
 
-        expect(api.get).toHaveBeenCalledWith("v1_line_details", { version: "^1.1", params: { line: "n6" } });
+        expect(api.get).toHaveBeenCalledWith("v1_line_details", { version: "^1.2", params: { line: "n6" } });
         expect(api.get).toHaveBeenCalledWith("v1_track_list", {
             version: "^1.1",
             query: { line: "l6", embed: "stops", limit: 100 },

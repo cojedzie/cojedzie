@@ -79,7 +79,7 @@ watch(
 
         // the URL naming the line loaded by its slug instead of its id is the same page
         if (found.value && isLineParam(found.value.line, id)) {
-            nameBySlug(found.value.line);
+            nameBySlug(found.value.line, id);
             return;
         }
 
@@ -100,7 +100,7 @@ watch(
 
                 if (line) {
                     emit("line", line.line);
-                    nameBySlug(line.line);
+                    nameBySlug(line.line, id);
                 }
             }
         } catch (error) {
@@ -115,9 +115,12 @@ watch(
     { immediate: true },
 );
 
-/** A line opened by its id (a link from a node without slugs, an old bookmark) gets its slug URL in place of it */
-function nameBySlug(loaded: Line) {
-    const params = canonicalLineParams(route.params, [loaded]);
+/**
+ * A line opened by its id (a link from a node without slugs, an old bookmark) or a slug it had before it was renamed
+ * gets its slug URL in place of it
+ */
+function nameBySlug(loaded: Line, named: string) {
+    const params = canonicalLineParams(route.params, [loaded], { [named]: loaded });
 
     if (params) {
         void router.replace({ name: route.name, params, query: route.query, hash: route.hash });

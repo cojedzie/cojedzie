@@ -50,6 +50,7 @@ import {
     canonicalLineParams,
     canonicalStopParams,
     chooseTrack,
+    fetchLineDetails,
     fetchStopTracks,
     fetchTimetableDay,
     lineIds,
@@ -60,6 +61,8 @@ import {
     timetableDateQuery,
     timetableLinesFromParams,
     toggleLine,
+    unknownLineParams,
+    type FormerLines,
 } from "@/timetable";
 import { Temporal } from "@/time";
 import { BREADCRUMB_HOLD_MS } from "@/composables/useBreadcrumbs";
@@ -90,10 +93,12 @@ const lineId = computed(() => route.params.line as string | undefined);
 const namedLines = computed(() => timetableLinesFromParams(route.params));
 /** The lines of the stop, once its tracks are loaded */
 const stopLines = computed(() => linesOfStop(tracks.value ?? []).map(({ line }) => line));
+/** The lines the URL names by a slug they had before they were renamed, as the API resolved them */
+const formerLines = shallowRef<FormerLines>({});
 /** The lines shown, named by their slugs wherever the stop's lines tell them */
-const lines = computed(() => lineParams(namedLines.value, stopLines.value));
+const lines = computed(() => lineParams(namedLines.value, stopLines.value, formerLines.value));
 /** The ids of the lines shown, which the API is asked for */
-const shownIds = computed(() => lineIds(namedLines.value, stopLines.value));
+const shownIds = computed(() => lineIds(namedLines.value, stopLines.value, formerLines.value));
 
 // on a stop's lines, each line's table leads to the line at the stop, or toggles it among the lines shown (a shift,
 // ctrl or cmd click), on the same day
@@ -150,9 +155,10 @@ watch(
             return;
         }
 
-        // the header lists only the main destinations, like the stop lists; 1.3 takes the stop's slug as well as its id
+        // the header lists only the main destinations, like the stop lists; 1.4 takes the stop's slug, a former one, or
+        // its id
         const details = await api.get("v1_stop_details", {
-            version: "^1.3",
+            version: "^1.4",
             params: { stop: name },
             query: { destinations: "main" },
         });
@@ -163,11 +169,15 @@ watch(
         }
 
         const stopTracks = await fetchStopTracks(api, loaded.id);
+        const known = linesOfStop(stopTracks).map(({ line }) => line);
+        // lines named by none of the stop's lines' slugs or ids may be named by a slug they had before
+        const former = await fetchFormerLines(unknownLineParams(namedLines.value, known));
 
         if (!current) {
             return;
         }
 
+        formerLines.value = former;
         stop.value = loaded;
         tracks.value = stopTracks;
         emit("stop", loaded);
@@ -178,12 +188,22 @@ watch(
 );
 
 /**
- * A stop or lines opened by their ids (a link from a node without slugs, an old bookmark) get their slug URL in place
- * of it
+ * The lines the params name by a slug they had before they were renamed, as the API resolves them. A param the API
+ * doesn't know, or fails to answer about, stays as it is, like a line the stop doesn't have.
+ */
+async function fetchFormerLines(params: string[]): Promise<FormerLines> {
+    const found = await Promise.all(params.map(param => fetchLineDetails(api, param).catch(() => null)));
+
+    return Object.fromEntries(params.flatMap((param, index) => (found[index] ? [[param, found[index]]] : [])));
+}
+
+/**
+ * A stop or lines opened by their ids (a link from a node without slugs, an old bookmark) or by slugs they had before
+ * they were renamed get their slug URL in place of it
  */
 function nameBySlug(loaded: Stop) {
     const stopped = canonicalStopParams(route.params, loaded);
-    const lined = canonicalLineParams(stopped ?? route.params, stopLines.value);
+    const lined = canonicalLineParams(stopped ?? route.params, stopLines.value, formerLines.value);
     const params = lined ?? stopped;
 
     if (params) {
