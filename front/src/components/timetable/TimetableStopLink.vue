@@ -14,8 +14,8 @@ import { Temporal } from "@/time";
 import UiIcon from "@/components/ui/UiIcon.vue";
 import UiTooltip from "@/components/ui/UiTooltip.vue";
 
-// a stop's timetable as the timetable search links it; a stop chosen in the results becomes the most recent one,
-// one chosen from the recent stops stays where it is, so the list doesn't jump under the rider's finger
+// a stop's timetable as the timetable search links it; with `remember`, a stop chosen in the results becomes the most
+// recent of the departures page's stops (the timetable remembers what it opens itself)
 defineOptions({ name: "TimetableStopLink" });
 
 /** `remember`: push the stop to the history when it is opened */

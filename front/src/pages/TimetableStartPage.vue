@@ -1,5 +1,6 @@
 <template>
-    <!-- the search, the lines found and the stops, recent or found, each a section of its own -->
+    <!-- the search, the timetables opened lately until something is typed, then the lines and the stops found, each a
+         section of its own -->
     <div class="timetable-start">
         <ui-section title="Rozkłady jazdy">
             <input
@@ -23,19 +24,12 @@
             </ul>
         </ui-section>
 
-        <ui-section
-            v-if="query.length >= MIN_STOP_QUERY || history.all.length > 0"
-            :title="stopsTitle"
-            :aria-label="stopsTitle"
-        >
-            <template v-if="query.length < MIN_STOP_QUERY">
-                <stop-picker-history>
-                    <template #primary-action="{ stop }">
-                        <timetable-stop-link :stop="stop" />
-                    </template>
-                </stop-picker-history>
-            </template>
-            <div v-else-if="!found" class="loading">
+        <ui-section v-if="query === '' && recentShown.length > 0" title="Ostatnio" aria-label="Ostatnio">
+            <timetable-recent-list :entries="recentShown" />
+        </ui-section>
+
+        <ui-section v-if="query.length >= MIN_STOP_QUERY" title="Przystanki" aria-label="Przystanki">
+            <div v-if="!found" class="loading">
                 <ui-icon icon="spinner" />
             </div>
             <p v-else-if="found.failed" class="message">Nie udało się wyszukać przystanków.</p>
@@ -59,16 +53,17 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import api from "@/api";
-import { useHistoryStore } from "@/stores/history";
+import { useMediaQuery } from "@vueuse/core";
+import { useRecentTimetablesStore } from "@/stores/recent-timetables";
 import { lineParam } from "@/model";
 import { type LineTrack, trackEndsLabel } from "@/timetable";
 import { searchLineTracks } from "@/components/line/search";
 import LineSymbol from "@/components/line/LineSymbol.vue";
 import { type FoundStopGroup, searchStopGroups } from "@/components/stop-picker/search";
 import StopPickerEntry from "@/components/stop-picker/StopPickerEntry.vue";
-import StopPickerHistory from "@/components/stop-picker/StopPickerHistory.vue";
+import TimetableRecentList from "@/components/timetable/TimetableRecentList.vue";
 import TimetableStopLink from "@/components/timetable/TimetableStopLink.vue";
 import UiIcon from "@/components/ui/UiIcon.vue";
 import UiSection from "@/components/ui/UiSection.vue";
@@ -77,16 +72,25 @@ import UiSection from "@/components/ui/UiSection.vue";
 // timetable
 defineOptions({ name: "TimetableStartPage" });
 
-/** Stops are searched from this many characters, as on the departures page; below it the recent stops are shown. */
+/** Stops are searched from this many characters, as on the departures page. */
 const MIN_STOP_QUERY = 3;
 /** Lines are searched from the first character, as short symbols ("2", "N") are whole ones. */
 const MIN_LINE_QUERY = 1;
 const DEBOUNCE = 400;
+/** How many of the timetables opened lately are shown, on a phone and from `md` */
+const RECENT_SHOWN = { phone: 3, desktop: 5 };
 
 type Found = { query: string; groups: FoundStopGroup[]; failed: boolean };
 
-const history = useHistoryStore();
+const recent = useRecentTimetablesStore();
 const router = useRouter();
+const route = useRoute();
+const desktop = useMediaQuery("(min-width: 768px)");
+
+/** The current provider's timetables opened lately, the latest first */
+const recentShown = computed(() =>
+    recent.of(route.params.provider as string).slice(0, desktop.value ? RECENT_SHOWN.desktop : RECENT_SHOWN.phone),
+);
 
 const query = ref("");
 /**
@@ -155,9 +159,6 @@ onBeforeUnmount(() => clearTimeout(timeout));
 
 // a found track opens its line's page on it, a line without a main track the page alone; a router without the page
 // (Storybook's, a test's) gets the rows without links
-// the stops chosen before until a stop is searched for, then the stops found
-const stopsTitle = computed(() => (query.value.length < MIN_STOP_QUERY ? "Ostatnio wybierane" : "Przystanki"));
-
 const hasLinePage = router.hasRoute("timetable-line");
 
 function lineLink({ line, track }: LineTrack) {

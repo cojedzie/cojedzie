@@ -3,12 +3,9 @@
         <li v-for="(entry, index) in all" :key="index">
             <stop-picker-entry :stop="entry.stop">
                 <template #primary-action>
-                    <!-- the entry's main action, by default adding the stop to the departures board's selection -->
-                    <slot name="primary-action" :stop="entry.stop">
-                        <button @click="select(entry.stop)" class="btn btn-action stretched-link">
-                            <ui-icon icon="history" />
-                        </button>
-                    </slot>
+                    <button @click="select(entry.stop)" class="btn btn-action stretched-link">
+                        <ui-icon icon="history" />
+                    </button>
                 </template>
             </stop-picker-entry>
         </li>
@@ -27,8 +24,6 @@ defineOptions({ name: "StopPickerHistory" });
 
 const selection = useSelectionStore();
 const { all } = storeToRefs(useHistoryStore());
-
-defineSlots<{ "primary-action"?: (props: { stop: Stop }) => unknown }>();
 
 function select(stop: Stop) {
     selection.add(stop);

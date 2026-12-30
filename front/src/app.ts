@@ -75,12 +75,14 @@ app.directive("dragscroll", dragscroll);
         { useMessagesSettingsStore },
         { useTimetableSettingsStore },
         { useHistoryStore },
+        { useRecentTimetablesStore },
     ] = await Promise.all([
         import("@/stores/favourites"),
         import("@/stores/departures-settings"),
         import("@/stores/messages-settings"),
         import("@/stores/timetable-settings"),
         import("@/stores/history"),
+        import("@/stores/recent-timetables"),
     ]);
     await Promise.all(
         [
@@ -89,6 +91,7 @@ app.directive("dragscroll", dragscroll);
             useMessagesSettingsStore,
             useTimetableSettingsStore,
             useHistoryStore,
+            useRecentTimetablesStore,
             useSelectionStore,
         ].map(use => use(pinia).$hydrated),
     );

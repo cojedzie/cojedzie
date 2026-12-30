@@ -419,16 +419,27 @@ says "Brak przystanków dla „…”". The results stay while a longer query is
 flicker away while typing; the spinner shows only while there are none yet. Group names are only headings (timetables
 are of single stops); each stop is a `StopPickerEntry` whose `primary-action` is `TimetableStopLink`
 (`components/timetable/`), a stretched router link to `timetable-stop` with only the stop's slug, so a newly opened
-stop starts at today. Below three characters the section is "Ostatnio wybierane", the history store rendered by
-`StopPickerHistory`, whose scoped `primary-action` slot (receiving the stop) the search fills with the same link; by
-default it adds the stop to the departures board's selection. It is hidden while the history is empty. A link in
-the results pushes the stop it opens to the history, shared with the departures page (`remember`); one in the recent
-stops doesn't, as on the departures page, so the list doesn't reorder under the rider, who on a wide screen still sees
-it next to the opened stop. Deep links and `StopDetailsDialog` don't record either. The lists look like `StopPicker`'s
+stop starts at today; it is shown from three characters only. A link in the results also pushes the stop it opens
+to the departures page's recent stops (the history store, `remember`), as before the timetable had a list of its own.
+
+While nothing is typed, "Ostatnio" lists the timetables opened lately (#360), the latest 3 on a phone and 5 from `md`,
+hidden while there are none. They are the `recent-timetables` store's, not the departures page's history: an entry
+(`RecentTimetable`, `src/timetable/recent.ts`) is a timetable's stops (a list, so multi-stop timetables, #159, need no
+migration; one today) with their main destinations, and the lines chosen there, each with its direction from the stop
+(`StopLine` of `linesOfStop`), or none for all of them. The date is not part of it, an entry opens today. Entries are
+told apart by `recentTimetableKey` (stop ids and line ids, sorted), so the same stop with other lines is another entry,
+and the store keeps the latest 10 per provider (`entries` by provider id), as stops and lines are a provider's own.
+`StopTimetablePage` records every timetable it shows, from a link too, once the stop and its tracks are loaded and
+whenever the lines shown change, not the date; lines the stop doesn't have aren't recorded. `TimetableRecentList`
+renders the rows as `StopPickerEntry`s with the stop and, under it, `recentTimetableDestinations` (a whole stop's main
+destinations, or the chosen lines grouped by direction), each linking to `recentTimetableRoute` and marked
+`aria-current="page"` when the route shows exactly its stop and lines (`isRecentTimetableOpen`). A click on a row
+calls `keepPlace`, so the record the page makes next updates the entry where it is instead of moving it up: the list
+doesn't reorder under the rider, who on a wide screen still sees it next to the opened timetable. The lists look like `StopPicker`'s
 through `@utility list-header` (a stop group's heading bar, inside the section) and `@utility stop-entry-list` (rows of `StopPickerEntry`). The
 open stop (the route's `:stop`, where the router's exact-active match wouldn't see it) gets
-`aria-current="page"` on its link, and its row the background of a current row elsewhere (`--color-hover-primary`): `stop-entry-list` highlights a row holding `[aria-current="page"]`, so the history's rows get
-it without the page styling inside `StopPickerHistory` (ADR 0036).
+`aria-current="page"` on its link, and its row the background of a current row elsewhere (`--color-hover-primary`): `stop-entry-list` highlights a row holding `[aria-current="page"]`, so the recent timetables' rows get
+it without the page styling inside `TimetableRecentList` (ADR 0036).
 
 Children, "the timetable on a stop, for lines": `timetable-stop` (`:stop`, all its lines), `timetable-stop-line`
 (`:stop/lines/:line`, one line at the stop, the line page as its `side` view) and `timetable-stop-lines`
@@ -583,7 +594,7 @@ yet. TypeScript 6 turns `strict` on by default; the code was written without it,
 
 State lives in Pinia **setup stores** (`defineStore("id", () => {...})`) in `src/stores`. Components use them through
 `useXxxStore()` and `storeToRefs`. Ids: `favourites`, `departures-settings`, `messages-settings`, `history`,
-`timetable-settings`, `selection`, `network`, `departures`, `messages`. `fetching.ts` holds the fetching state shared by `departures` and
+`recent-timetables`, `timetable-settings`, `selection`, `network`, `departures`, `messages`. `fetching.ts` holds the fetching state shared by `departures` and
 `messages`.
 
 The API client (`src/api/client/shared.ts`) is store-free. It reaches the network and provider state through
@@ -607,8 +618,8 @@ The API client (`src/api/client/shared.ts`) is store-free. It reaches the networ
   balanced client otherwise retries for about 30 s). A migration may reach `storages.session` too (the old
   `sessionStorage["vuex"]` is removed that way).
 
-Saved keys: `favourites`, `departures-settings`, `messages-settings`, `timetable-settings`, `history` in
-`localStorage`; `selection` in
+Saved keys: `favourites`, `departures-settings`, `messages-settings`, `timetable-settings`, `history`,
+`recent-timetables` in `localStorage`; `selection` in
 `sessionStorage`. `test/stores/persistence/format.test.ts` pins the exact JSON of each.
 
 ### Startup order (`src/app.ts`)
