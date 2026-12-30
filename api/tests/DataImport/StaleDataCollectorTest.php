@@ -56,6 +56,24 @@ final class StaleDataCollectorTest extends ImporterTestCase
         $this->assertSame([], $this->ids('stop'));
     }
 
+    public function testFormerSlugsGoWithTheirStopOrLine(): void
+    {
+        $old   = $this->import('-10 days');
+        $fresh = $this->import('-1 day');
+
+        $this->row('stop', 'gone', $old);
+        $this->row('stop', 'kept', $fresh);
+        $this->row('line', 'gone', $old);
+        $this->connection->insert('stop_slug_alias', ['id' => self::PROVIDER . '::gone-01', 'stop_id' => 'gone']);
+        $this->connection->insert('stop_slug_alias', ['id' => self::PROVIDER . '::kept-01', 'stop_id' => 'kept']);
+        $this->connection->insert('line_slug_alias', ['id' => self::PROVIDER . '::n1', 'line_id' => 'gone']);
+
+        $this->collect();
+
+        $this->assertSame([self::PROVIDER . '::kept-01'], $this->ids('stop_slug_alias'));
+        $this->assertSame([], $this->ids('line_slug_alias'));
+    }
+
     public function testRemovesAStaleLineWithItsTracksAndTrips(): void
     {
         $old = $this->import('-10 days');

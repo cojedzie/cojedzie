@@ -21,6 +21,17 @@ Feature: Lines are addressed by a slug
     When I look up line "8"
     Then I should see line "8" with the slug "8"
 
+  Scenario: A renamed line is still looked up by its former slug
+    Given the next import renames line "N1" to "N2"
+    When I look up line "n1"
+    Then I should see line "N2" with the slug "n2"
+
+  Scenario: A former slug taken over as another line's slug names that line
+    Given the next import renames line "N1" to "N2"
+    And the next import renames line "8" to "N1"
+    When I look up line "n1"
+    Then I should see line "N1" with the slug "n1"
+
   Scenario: An unknown slug finds no line
     When I look up line "n2"
     Then the response status should be 404

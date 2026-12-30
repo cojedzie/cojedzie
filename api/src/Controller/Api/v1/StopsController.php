@@ -91,9 +91,9 @@ class StopsController extends Controller
     }
 
     /**
-     * Get information about specific stop, named by its slug or its id.
+     * Get information about specific stop, named by its slug, a slug it had before, or its id.
      */
-    #[Route(path: '/{stop}', name: 'details', methods: ['GET'], options: ['version' => '1.3'])]
+    #[Route(path: '/{stop}', name: 'details', methods: ['GET'], options: ['version' => '1.4'])]
     #[OA\Response(
         response: 200,
         description: 'Stop details.',

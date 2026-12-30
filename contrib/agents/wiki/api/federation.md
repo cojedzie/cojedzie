@@ -47,7 +47,8 @@ Adding fields is compatible and keeps the version. A change that breaks the resp
 and the frontend requires the new one (its `version` constraint and the fallback in `src/api/endpoints.ts`), so it
 skips nodes still on an older image: `v1_trip_details` 1.1 renamed `Trip.schedule` to `timetable`. A new capability
 of an endpoint is bumped the same way, so requests that need it skip older nodes: `v1_stop_details` 1.3 takes a
-stop's slug as well as its id, and `v1_line_details` 1.1 does the same for a line.
+stop's slug as well as its id, and `v1_line_details` 1.1 does the same for a line; `v1_stop_details` 1.4 and
+`v1_line_details` 1.2 also take a slug the stop or line had before it was renamed.
 
 ## Client side
 

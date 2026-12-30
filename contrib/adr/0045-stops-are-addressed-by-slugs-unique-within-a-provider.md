@@ -49,7 +49,8 @@ entry) once the stop is loaded.
 ## Consequences
 
 - A slug can change: when the stop is renamed, or when a clash appears or goes (a stop missing from the feed holds its
-  slug until stale data is collected). Slugs are for URLs, never keys; former slugs resolving is #300's job.
+  slug until stale data is collected). Slugs are for URLs, never keys; former slugs resolve as aliases, see
+  [ADR 0048](0048-renamed-stops-and-lines-keep-their-former-slugs-as-aliases.md).
 - Old id links keep working and end up on the slug URL.
 - Requests about a stop other than its details take its id, so the stop page asks for the details first and the rest
   after them.

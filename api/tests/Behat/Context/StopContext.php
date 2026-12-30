@@ -52,6 +52,14 @@ final readonly class StopContext implements Context
         $this->data->flush();
     }
 
+    #[Given('the next import renames stops:')]
+    public function theNextImportRenamesStops(TableNode $stops): void
+    {
+        foreach ($stops->getHash() as $stop) {
+            $this->data->renameStop($stop['id'], $stop['name'], ($stop['variant'] ?? '') ?: null);
+        }
+    }
+
     #[Given('line :symbol runs through :stops')]
     public function lineRunsThrough(string $symbol, string $stops): void
     {

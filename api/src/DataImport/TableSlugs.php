@@ -29,7 +29,8 @@ use Doctrine\DBAL\Connection;
 /**
  * Gives every row of a provider in a table its slug, from the columns it is made of. Its `slug` column is unique per
  * provider, so the slugs are made for all of the provider's rows at once (not only the ones an import wrote), with
- * `Slugger::unique()` settling clashes by id.
+ * `Slugger::unique()` settling clashes by id. A slug a row loses becomes its alias (`<table>_slug_alias`), so links
+ * with it keep working.
  */
 final readonly class TableSlugs
 {
@@ -101,6 +102,41 @@ final readonly class TableSlugs
             $this->connection->update($table, ['slug' => $slug], ['id' => (string) $id, 'provider_id' => $providerId]);
         }
 
+        $former = [];
+        foreach (array_keys($changed) as $id) {
+            if ($rows[$id]['slug'] !== null) {
+                $former[$id] = $rows[$id]['slug'];
+            }
+        }
+
+        $this->keepFormer($table, $providerId, $former);
+
         return count($changed);
+    }
+
+    /**
+     * Makes the slugs the rows had their aliases. An alias is keyed by the provider-scoped slug, so a slug two rows
+     * had in turn is an alias of the last one; a row's current slug always wins over an alias when looked up.
+     *
+     * @param array<string|int, string> $former the former slug of each row whose slug changed and had one
+     */
+    private function keepFormer(string $table, string $providerId, array $former): void
+    {
+        $aliases = [];
+        foreach ($former as $id => $slug) {
+            $aliases[$this->ids->generate($providerId, $slug)] = (string) $id;
+        }
+
+        foreach (array_chunk(array_keys($aliases), self::BATCH_SIZE) as $batch) {
+            $this->connection->executeStatement(
+                "DELETE FROM {$table}_slug_alias WHERE id IN (:ids)",
+                ['ids' => $batch],
+                ['ids' => ArrayParameterType::STRING],
+            );
+        }
+
+        foreach ($aliases as $alias => $id) {
+            $this->connection->insert("{$table}_slug_alias", ['id' => $alias, "{$table}_id" => $id]);
+        }
     }
 }

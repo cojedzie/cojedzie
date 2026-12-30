@@ -49,6 +49,12 @@ lowercase, words separated by dashes, Polish letters transliterated (`Łostowice
 - The column is nullable: a stop or line gets its slug in the transaction that imports it, and one written by an import on an
   older image has none until the next import. Clients fall back to the id when `slug` is null or missing (older nodes).
 - A slug changes when its stop is renamed or a clash appears or goes, so it is not a stable key: the API keys by id.
+- **Former slugs** stay as aliases (ADR 0048): when `TableSlugs` changes a row's slug, the old one goes to
+  `stop_slug_alias` / `line_slug_alias` (`StopSlugAliasEntity`, `LineSlugAliasEntity`: id `<provider>::<slug>`, `target`
+  in `stop_id` / `line_id`). Keyed by the slug, an alias names the row that had it last; one equal to a current slug is
+  kept, as the current slug wins anyway and the alias names the row again once that slug moves on. Aliases go with their
+  row (a cascading foreign key, and `StaleDataCollector` on SQLite, which doesn't enforce it). A row whose slug was null
+  (just imported, or filled by a migration) gets no alias.
 
 ## Entity graph
 

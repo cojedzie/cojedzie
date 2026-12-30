@@ -106,6 +106,9 @@ see `features/contract/nested-references.feature`) never happen in tests.
 - `Then no item should have the field "travelTime"` checks a field is left out of every item.
 - `When I look up stop "1001"` (by id or slug), `Then I should see stop "1001" with the slug "brama-wyzynna-01"` (in a
   stop, a list of stops or stop groups).
+- `Given the next import renames stops:` (`id | name | variant`) and `Given the next import renames line "N1" to "N2"`
+  (the line keeps its id) change the rows and run the real `TableSlugs` for the test provider, as an import does, so
+  former slugs become aliases.
 - Contract scenarios send other requests with `When I send a "POST" request to "<path>" with body:` (a JSON
   PyString), `... with header "<name>": "<value>"` or without either. `Given I authenticate as "<user>" with
   password "<password>"` adds HTTP Basic credentials to every following request of the scenario.
