@@ -660,4 +660,9 @@ a node that exposes the requested endpoint and satisfies a `require` predicate (
 back to the default API. Endpoint names in `src/api/endpoints.ts` mirror the Symfony route names (`v1_stop_list`,
 ...), so renaming a route or changing its version is a cross-stack change.
 
+The balanced client (`src/api/client/balanced.ts`) retries a failed request up to `maxRetries` times (5 by default,
+waiting 3 s more each time, about 30 s), marking the node failed, and resolves to `undefined` when all of them fail.
+An answer of 4xx other than 408 and 429 (a stop or line the provider doesn't have) is thrown at once instead, without
+retrying or blaming the node, so a page can tell "not found" apart (`isNotFound` in `src/timetable/fetch.ts`).
+
 Node side and endpoint versioning: [../api/federation.md](../api/federation.md).
