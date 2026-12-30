@@ -70,6 +70,7 @@ Don't write one for local implementation details that the code and the wiki alre
 | [0044](0044-values-derived-from-the-timetable-are-cached-until-an-import-ends.md) | Values derived from the timetable are cached until an import ends | Accepted |
 | [0045](0045-stops-are-addressed-by-slugs-unique-within-a-provider.md) | Stops are addressed by slugs unique within a provider | Accepted |
 | [0047](0047-the-agent-runs-in-auto-mode-and-follows-ci-on-its-own-prs.md) | The agent runs in auto mode on its own runner, and follows CI on its own PRs | Accepted |
+| [0048](0048-renamed-stops-and-lines-keep-their-former-slugs-as-aliases.md) | Renamed stops and lines keep their former slugs as aliases | Accepted |
 
 <!-- Add a row for each new ADR: | [0001](0001-short-title.md) | Title | Accepted | -->
 

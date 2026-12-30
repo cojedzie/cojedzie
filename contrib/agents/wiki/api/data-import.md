@@ -235,6 +235,9 @@ before whole-day validity, which ends with the run, stay a day after their run t
 retention keeps its future days. Then it removes the `import` rows nothing refers to anymore. Provider rows stay.
 Tables of one provider (`ztm_gdansk_schedule_day`) are left to its importer.
 
+- Slug aliases (`stop_slug_alias`, `line_slug_alias`) go with their stop or line: the foreign key cascades, and the
+  collector removes the ones whose row is gone afterwards, as SQLite doesn't enforce foreign keys here
+  (`SLUG_ALIASES`). They aren't counted in the result.
 - Children are collected first, and a stale row still referenced by a row that stays is kept (a stop on a current
   track, an operator of a current line), so foreign keys never block and fresh data never loses a relation.
 - Brake: unless an import **succeeded** (`status = 'succeeded'`) within the retention period, nothing is removed and

@@ -75,9 +75,9 @@ class LinesController extends Controller
     }
 
     /**
-     * Get information about specific line, named by its slug or its id.
+     * Get information about specific line, named by its slug, a slug it had before, or its id.
      */
-    #[Route(path: '/{line}', name: 'details', methods: ['GET'], options: ['version' => '1.1'])]
+    #[Route(path: '/{line}', name: 'details', methods: ['GET'], options: ['version' => '1.2'])]
     #[OA\Response(
         response: 200,
         description: 'Line details.',

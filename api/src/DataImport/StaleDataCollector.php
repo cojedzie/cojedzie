@@ -66,6 +66,9 @@ class StaleDataCollector
         ],
     ];
 
+    // tables whose rows keep their former slugs in `<table>_slug_alias`, removed with them
+    private const array SLUG_ALIASES = ['line', 'stop'];
+
     // tables stamped with the import that last wrote their rows
     private const array STAMPED = ['provider', 'trip_stop', 'trip', 'track_stop', 'track', 'line', 'stop', 'operator'];
 
@@ -127,6 +130,15 @@ class StaleDataCollector
         $removed = [];
         foreach (self::TABLES as $table => $references) {
             $removed[$table] = $this->delete($table, self::staleCondition($table), $references, $parameters);
+        }
+
+        // the aliases' foreign keys cascade, but SQLite doesn't enforce them; not counted, as elsewhere they are gone
+        foreach (self::SLUG_ALIASES as $table) {
+            $this->connection->executeStatement(sprintf(
+                'DELETE FROM %1$s_slug_alias'
+                . ' WHERE NOT EXISTS (SELECT 1 FROM %1$s WHERE %1$s.id = %1$s_slug_alias.%1$s_id)',
+                $table,
+            ));
         }
 
         $removed['import'] = $this->delete(

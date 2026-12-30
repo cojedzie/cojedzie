@@ -29,8 +29,10 @@ use App\Filter\Requirement\SlugOrIdConstraint;
 use App\Service\IdUtils;
 
 /**
- * Keeps the record of the provider whose slug the value is, or when there is none, the one whose id it is. Works on
- * any entity with a `slug` field (meta `entity`, under the `alias` one).
+ * Keeps the record of the provider whose slug the value is; when there is none, the one it is a former slug of; and
+ * when it is neither, the one whose id it is. Works on any entity with a `slug` field (meta `entity`, under the `alias`
+ * one); former slugs are looked up in the entity's aliases (meta `slugAliases`, an entity keyed by the provider-scoped
+ * slug, with a `target`), when it has them.
  */
 final readonly class SlugOrIdDatabaseHandler implements ModifierHandler
 {
@@ -49,19 +51,37 @@ final readonly class SlugOrIdDatabaseHandler implements ModifierHandler
         /** @var SlugOrIdConstraint $constraint */
         $constraint = $event->getRequirement();
         $builder    = $event->getBuilder();
-        $alias      = $event->getMeta()['alias'];
-        $entity     = $event->getMeta()['entity'];
-        $provider   = $event->getMeta()['provider'];
-        $slugged    = "{$alias}_slugged";
+        $meta       = $event->getMeta();
+        $alias      = $meta['alias'];
+        $provider   = $meta['provider'];
+
+        // no record has the value as its slug
+        $noSlug = sprintf(
+            'NOT EXISTS (SELECT %1$s_slugged.id FROM %2$s %1$s_slugged'
+            . ' WHERE %1$s_slugged.provider = :%1$s_slug_provider AND %1$s_slugged.slug = :%1$s_slug)',
+            $alias,
+            $meta['entity'],
+        );
+
+        // ids and aliases are both provider-scoped, so the same parameter matches either
+        $named = sprintf('%1$s.id = :%1$s_slug_id', $alias);
+        if (isset($meta['slugAliases'])) {
+            $named = sprintf(
+                '(%1$s.id IN (SELECT IDENTITY(%1$s_former.target) FROM %2$s %1$s_former'
+                . ' WHERE %1$s_former.id = :%1$s_slug_id)'
+                . ' OR (%1$s.id = :%1$s_slug_id AND NOT EXISTS (SELECT %1$s_aliased.id FROM %2$s %1$s_aliased'
+                . ' WHERE %1$s_aliased.id = :%1$s_slug_id)))',
+                $alias,
+                $meta['slugAliases'],
+            );
+        }
 
         $builder
             ->andWhere(sprintf(
-                '((%1$s.provider = :%1$s_slug_provider AND %1$s.slug = :%1$s_slug)'
-                . ' OR (%1$s.id = :%1$s_slug_id AND NOT EXISTS (SELECT %3$s.id FROM %2$s %3$s'
-                . ' WHERE %3$s.provider = :%1$s_slug_provider AND %3$s.slug = :%1$s_slug)))',
+                '((%1$s.provider = :%1$s_slug_provider AND %1$s.slug = :%1$s_slug) OR (%2$s AND %3$s))',
                 $alias,
-                $entity,
-                $slugged,
+                $named,
+                $noSlug,
             ))
             ->setParameter("{$alias}_slug_provider", $provider)
             ->setParameter("{$alias}_slug", $constraint->value)

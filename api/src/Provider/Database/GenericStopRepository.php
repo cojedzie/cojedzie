@@ -22,6 +22,7 @@ namespace App\Provider\Database;
 
 use App\Dto\Stop;
 use App\Entity\StopEntity;
+use App\Entity\StopSlugAliasEntity;
 use App\Filter\Handler\Database\EmbedDestinationsDatabaseHandler;
 use App\Filter\Handler\Database\GenericWithDatabaseHandler;
 use App\Filter\Handler\Database\SlugOrIdDatabaseHandler;
@@ -47,9 +48,10 @@ class GenericStopRepository extends DatabaseRepository implements StopRepository
         ;
 
         return $this->allFromQueryBuilder($builder, $requirements, [
-            'alias'  => 'stop',
-            'entity' => StopEntity::class,
-            'type'   => Stop::class,
+            'alias'       => 'stop',
+            'entity'      => StopEntity::class,
+            'type'        => Stop::class,
+            'slugAliases' => StopSlugAliasEntity::class,
         ]);
     }
 

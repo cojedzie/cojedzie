@@ -23,8 +23,9 @@ declare(strict_types=1);
 namespace App\Filter\Requirement;
 
 /**
- * The record a URL names, by its slug or else by its provider-local id: a record whose slug it is wins over one whose
- * id it is, as a slug can look like an id.
+ * The record a URL names, by its slug, a slug it had before (it was renamed), or else by its provider-local id: a
+ * record whose slug it is wins over one it is a former slug of, which wins over one whose id it is, as a slug can look
+ * like an id.
  */
 final readonly class SlugOrIdConstraint implements Requirement
 {

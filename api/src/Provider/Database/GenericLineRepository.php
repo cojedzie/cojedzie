@@ -22,6 +22,7 @@ namespace App\Provider\Database;
 
 use App\Dto\Line;
 use App\Entity\LineEntity;
+use App\Entity\LineSlugAliasEntity;
 use App\Filter\Handler\Database\SlugOrIdDatabaseHandler;
 use App\Filter\Requirement\Requirement;
 use App\Filter\Requirement\SlugOrIdConstraint;
@@ -45,9 +46,10 @@ class GenericLineRepository extends DatabaseRepository implements LineRepository
         ;
 
         return $this->allFromQueryBuilder($builder, $requirements, [
-            'alias'  => 'line',
-            'entity' => LineEntity::class,
-            'type'   => Line::class,
+            'alias'       => 'line',
+            'entity'      => LineEntity::class,
+            'type'        => Line::class,
+            'slugAliases' => LineSlugAliasEntity::class,
         ]);
     }
 

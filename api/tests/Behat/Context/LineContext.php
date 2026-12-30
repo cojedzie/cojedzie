@@ -50,6 +50,12 @@ final readonly class LineContext implements Context
         $this->data->flush();
     }
 
+    #[Given('the next import renames line :symbol to :renamed')]
+    public function theNextImportRenamesLine(string $symbol, string $renamed): void
+    {
+        $this->data->renameLine($symbol, $renamed);
+    }
+
     #[When('I list lines')]
     public function iListLines(): void
     {

@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Behat\Support;
 
+use App\DataImport\TableSlugs;
 use App\Dto\TrackKind;
 use App\Entity\ImportEntity;
 use App\Entity\LineEntity;
@@ -76,6 +77,7 @@ final class TestData
         private readonly EntityManagerInterface $em,
         private readonly IdUtils $ids,
         private readonly Slugger $slugger,
+        private readonly TableSlugs $slugs,
     ) {
     }
 
@@ -91,6 +93,35 @@ final class TestData
         ]);
 
         return $this->stops[$id] = $this->persist($stop);
+    }
+
+    /**
+     * Renames a stop as an import does: its name and variant change, then the provider's stops get their slugs again.
+     */
+    public function renameStop(string $id, string $name, ?string $variant = null): void
+    {
+        $this->em->flush();
+        $this->em->getConnection()->update(
+            'stop',
+            ['name' => $name, 'variant' => $variant, 'group_name' => $name],
+            ['id' => $this->ids->generate(TestProvider::IDENTIFIER, $id)],
+        );
+        $this->slugs->update('stop', TestProvider::IDENTIFIER, 'name', 'variant');
+    }
+
+    /**
+     * Gives a line another symbol as an import does, keeping its id (the symbol it was created with), then the
+     * provider's lines get their slugs again.
+     */
+    public function renameLine(string $symbol, string $renamed): void
+    {
+        $this->em->flush();
+        $this->em->getConnection()->update(
+            'line',
+            ['symbol' => $renamed],
+            ['id' => $this->ids->generate(TestProvider::IDENTIFIER, $symbol)],
+        );
+        $this->slugs->update('line', TestProvider::IDENTIFIER, 'symbol');
     }
 
     public function line(string $symbol, string $type = 'bus', bool $night = false): LineEntity
