@@ -28,6 +28,7 @@ import {
     stopLinesRoute,
     stopsCountLabel,
     timetableStopsFromParams,
+    withStops,
     timetableDateFromQuery,
     timetableDateQuery,
     timetableLinesFromParams,
@@ -183,6 +184,7 @@ describe("a multi-stop timetable", () => {
             params: { provider: "p", stop: "a,b", lines: "2,8" },
             query: { date: "2026-11-13" },
         });
+        expect(withStops(["a", "b"], ["b", "c"])).toEqual(["a", "b", "c"]);
     });
 
     it("names its stops by their slugs, leaving the ones it doesn't know", () => {

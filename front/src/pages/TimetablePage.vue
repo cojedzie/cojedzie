@@ -32,7 +32,7 @@
                 </router-link>
             </div>
             <!-- the stops the timetable is of, each with its directions and lines, the lines leading where the line
-                 picker does -->
+                 picker does; more are added there, a multi-stop timetable -->
             <chosen-stops
                 v-if="stopOpen"
                 :stops="chosenStops"
@@ -40,6 +40,7 @@
                 :current="shownLines"
                 class="stops"
                 @remove="removeStop"
+                @add="addStops"
             />
         </header>
         <div ref="columns" class="columns" :class="{ 'with-main': stopOpen }">
@@ -81,6 +82,7 @@ import {
     isLineParam,
     isStopParam,
     lineParam,
+    stopParam,
     type Line,
     type Stop,
     type StopWithDestinations,
@@ -97,6 +99,7 @@ import {
     timetableSideLine,
     timetableStopsFromParams,
     toggleLine,
+    withStops,
 } from "@/timetable";
 import { BREADCRUMB_HOLD_MS, useBreadcrumbs } from "@/composables/useBreadcrumbs";
 import { useHeightWhileBusy } from "@/composables/useHeightWhileBusy";
@@ -186,9 +189,13 @@ const sameDay = computed(() => (typeof route.query.date === "string" ? route.que
 const linesAtStop = (lines: string[]): RouteLocationRaw =>
     stopLinesRoute(route.params.provider as string, stopNames.value, lines, sameDay.value);
 
-// a stop removed keeps the lines shown and the day
+// stops added or removed keep the lines shown and the day; a stop the URL names already isn't added again
 const stopsWithLines = (stops: string[]): RouteLocationRaw =>
     stopLinesRoute(route.params.provider as string, stops, shownLines.value, sameDay.value);
+const addStops = (stops: Stop[]) => {
+    const added = stops.filter(stop => !stopNames.value.some(name => isStopParam(stop, name)));
+    void router.push(stopsWithLines(withStops(stopNames.value, added.map(stopParam))));
+};
 const removeStop = (param: string) => void router.push(stopsWithLines(stopNames.value.filter(name => name !== param)));
 
 // a line under the stop's name leads to it alone, or toggled among the lines shown (a shift, ctrl or cmd click)

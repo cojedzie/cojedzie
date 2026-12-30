@@ -68,6 +68,7 @@ const stubs = {
     UiIcon: true,
     UiTooltip: true,
     UiDialog,
+    UiSheet: UiDialog,
     teleport: true,
     // the layout shows the line page on the left, for the line it is given
     TimetableLinePage: { props: ["line"], template: "<p class='line-page'>{{ line }}</p>" },
@@ -190,18 +191,19 @@ describe("TimetablePage's search", () => {
         expect(wrapper.find(".stop-page").text()).toBe("s2");
     });
 
-    it("links a group's stops one by one, without the date, and never the group as a whole", async () => {
+    it("links a group's stops one by one, and a name's stops at once, without the date", async () => {
         const { wrapper } = await mountSection("/trojmiasto/timetable?date=2026-11-13");
 
         await type(wrapper, "Bra");
 
         const found = wrapper.find("section[aria-label=Przystanki]");
-        expect(found.findAll("a").map(link => link.attributes("href"))).toEqual([
-            "/trojmiasto/timetable/s1",
-            "/trojmiasto/timetable/s2",
-            "/trojmiasto/timetable/s3",
+        expect(found.findAll("a").map(link => [link.attributes("aria-label"), link.attributes("href")])).toEqual([
+            // a name of one stop has nothing to choose all of
+            ["Wybierz wszystkie: Brama Wyżynna", "/trojmiasto/timetable/s1,s2"],
+            [undefined, "/trojmiasto/timetable/s1"],
+            [undefined, "/trojmiasto/timetable/s2"],
+            [undefined, "/trojmiasto/timetable/s3"],
         ]);
-        expect(found.findAll("h3 a, h3 button")).toHaveLength(0);
     });
 
     it("records a stop chosen in the results as the most recent one", async () => {
@@ -1010,6 +1012,29 @@ describe("TimetablePage's header", () => {
             expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/s2?date=2026-11-13");
             expect(stops(wrapper)).toEqual(["s2"]);
             expect(removeButtons(wrapper)).toEqual([]);
+        });
+
+        it("adds the stops found to the ones shown, keeping the lines and the day", async () => {
+            load();
+            const { wrapper, router } = await mountSection(
+                "/trojmiasto/timetable/s1/lines/l8?date=2026-11-13",
+                [],
+                routes,
+                pages,
+            );
+
+            const add = wrapper.find("header .chosen-stops button[aria-haspopup=dialog]");
+            expect(add.text()).toBe("Dodaj przystanek");
+            await add.trigger("click");
+
+            // a stop chosen already isn't added again
+            const search = wrapper.findComponent({ name: "StopSearch" });
+            expect(search.props("chosen").map((stop: { id: string }) => stop.id)).toEqual(["s1"]);
+            search.vm.$emit("select", [bramaUp, bramaDown]);
+            await flushPromises();
+
+            expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/s1,s2/lines/l8?date=2026-11-13");
+            expect(wrapper.findComponent({ name: "StopSearch" }).exists()).toBe(false);
         });
 
         it("tells a stop the provider doesn't have from one still loading", async () => {

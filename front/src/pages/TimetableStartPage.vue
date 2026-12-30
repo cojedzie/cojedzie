@@ -40,9 +40,20 @@
             </div>
             <p v-else-if="found.failed" class="message">Nie udało się wyszukać przystanków.</p>
             <p v-else-if="found.groups.length === 0" class="message">Brak przystanków dla „{{ found.query }}”</p>
-            <!-- a group's name is only a heading: timetables are of single stops -->
+            <!-- a group's name is a heading, which opens all of its stops as one multi-stop timetable -->
             <div v-for="group in found.groups" v-else :key="group.name" class="group">
-                <h3 class="heading">{{ group.name }}</h3>
+                <div class="heading">
+                    <h3 class="group-name">{{ group.name }}</h3>
+                    <router-link
+                        v-if="group.stops.length > 1"
+                        :to="allStops(group.stops)"
+                        class="btn btn-action all"
+                        :aria-label="`Wybierz wszystkie: ${group.name}`"
+                    >
+                        <ui-icon icon="add-all" />
+                        wybierz wszystkie
+                    </router-link>
+                </div>
                 <ul class="group-stops">
                     <li v-for="stop in group.stops" :key="stop.id">
                         <stop-picker-entry :stop="stop">
@@ -59,11 +70,11 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import api from "@/api";
 import { useHistoryStore } from "@/stores/history";
-import { lineParam } from "@/model";
-import { type LineTrack, trackEndsLabel } from "@/timetable";
+import { lineParam, type Stop, stopParam } from "@/model";
+import { type LineTrack, stopLinesRoute, trackEndsLabel } from "@/timetable";
 import { searchLineTracks } from "@/components/line/search";
 import LineSymbol from "@/components/line/LineSymbol.vue";
 import { type FoundStopGroup, searchStopGroups } from "@/components/stop-picker/search";
@@ -87,6 +98,7 @@ type Found = { query: string; groups: FoundStopGroup[]; failed: boolean };
 
 const history = useHistoryStore();
 const router = useRouter();
+const route = useRoute();
 
 const query = ref("");
 /**
@@ -160,6 +172,9 @@ const stopsTitle = computed(() => (query.value.length < MIN_STOP_QUERY ? "Ostatn
 
 const hasLinePage = router.hasRoute("timetable-line");
 
+/** A whole name's stops as one timetable, without a date, so it starts at today */
+const allStops = (stops: Stop[]) => stopLinesRoute(route.params.provider as string, stops.map(stopParam), []);
+
 function lineLink({ line, track }: LineTrack) {
     if (!hasLinePage) {
         return {};
@@ -204,6 +219,22 @@ function lineLink({ line, track }: LineTrack) {
 
 .heading {
     @apply list-header;
+
+    justify-content: space-between;
+}
+
+.group-name {
+    margin: 0;
+    font-size: inherit;
+}
+
+/* "wybierz wszystkie" at the end of the name's heading, as in the departures page's search */
+.all {
+    display: inline-flex;
+    gap: --spacing(1);
+    align-items: center;
+    margin-block: calc(--spacing(2) * -1);
+    font-size: var(--text-sm);
 }
 
 .loading {

@@ -65,6 +65,11 @@ export function timetableStopsFromParams(params: { stop?: unknown }): string[] {
     return typeof params.stop === "string" ? splitList(params.stop) : [];
 }
 
+/** The stops once the ones given are added, those already there not again, in the order they were added */
+export function withStops(shown: string[], added: string[]): string[] {
+    return [...new Set([...shown, ...added])];
+}
+
 /** How many stops a multi-stop timetable is of, as the breadcrumbs say it: "2 przystanki", "5 przystanków" */
 export function stopsCountLabel(count: number): string {
     const ones = count % 10;
