@@ -341,6 +341,19 @@ describe("the line page", () => {
         expect(requests("v1_line_details")).toHaveLength(1);
     });
 
+    it("replaces a URL naming the line by a slug it had before it was renamed with its slug URL", async () => {
+        const renamed = { ...eight, slug: "osiem" };
+        get.mockImplementation((endpoint: string, options: { params?: { line?: string } }) =>
+            endpoint === "v1_line_details" && options.params?.line === "eight"
+                ? Promise.resolve({ data: renamed })
+                : answer(endpoint, options as never),
+        );
+
+        const { router } = await mountSection("/trojmiasto/timetable/lines/eight?track=t8");
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/lines/osiem?track=t8");
+        expect(requests("v1_line_details")).toHaveLength(1);
+    });
+
     it("names the stops by their slugs, also the one across the street", async () => {
         const { wrapper, router } = await mountSection("/trojmiasto/timetable/zaspa-01/lines/l7?track=t7a");
 

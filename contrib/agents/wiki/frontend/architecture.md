@@ -72,9 +72,9 @@ can instrument Express. Node is 24 in every image and compose service (Sentry SD
   picks the entry to scroll to. `page.ts` holds the stop timetable page's logic: `timetableDateFromQuery(value, today,
   range)` reads `?date=` (only a strict, existing Y-m-d; anything else is today, a date outside the provider's range is
   clamped to it), `timetableDateQuery(date, today)` writes it back (none for today, so a saved link shows the day it is
-  opened on). The line page's logic: `fetchLine(client, line)` fetches the line (`v1_line_details`) and its tracks with
-  their stops in order (`v1_track_list` with `line`, `embed=stops` and `limit=100`, the API's default page being 20;
-  version `^1.1` for `kind`) together, and is `null` for a line the API answers 404 for. `tracks.ts` orders a line's
+  opened on). The line page's logic: `fetchLine(client, line)` fetches the line (`fetchLineDetails`, `v1_line_details`) and then
+  its tracks with their stops in order (`v1_track_list` with `line`, `embed=stops` and `limit=100`, the API's default
+  page being 20; version `^1.1` for `kind`), and is `null` for a line the API answers 404 for. `tracks.ts` orders a line's
   tracks as riders pick them (`orderTracks`: main before side, the API's order within a kind, a track without `kind`
   counting as side), chooses the one shown (`chooseTrack(tracks, { query, stop })`: `?track=` when the line has it,
   else the first through the open stop, main before side, judged by the tracks' stops, else the first; an unknown
@@ -447,11 +447,11 @@ since, an older node), so every link names a stop by `stopParam(stop)` (`model/s
 whatever compares a stop with the route's `:stop` uses `isStopParam(stop, param)` (its slug or its id): the layout's
 heading and line picker, the crumbs, `TimetableStopLink`'s `aria-current`, the line page's open stop (`chooseTrack`,
 `TrackStopRail`'s `current`, the stop across the street, whose slug it moves to). Only `v1_stop_details` takes a slug
-(version `^1.3`, nodes on an older image are skipped); every other request about the stop uses the id it returns. The
+(version `^1.4`, which also takes a slug the stop had before it was renamed; nodes on an older image are skipped); every other request about the stop uses the id it returns. The
 stop timetable fetches the details by the param, then the stop's tracks by its id (one after the other, as the id is
 known only then), then the day (`fetchTimetableDay` with those tracks) whenever the stop, the lines or the date
 change; stale responses are dropped. Once loaded, a param that isn't the stop's `stopParam` (an id from an old
-bookmark, a link from a node without slugs) is replaced in place by it: `canonicalStopParams(params, stop)`
+bookmark, a link from a node without slugs, a former slug) is replaced in place by it: `canonicalStopParams(params, stop)`
 (`src/timetable/page.ts`) and `router.replace` keeping the other params, the query and the hash, so no history entry
 is added and Back skips the id URL. The page then sees the same stop under its new param and fetches nothing again.
 Only one stop is named by `:stop`; several stops in one timetable (#159) would need a list of them there.
@@ -460,12 +460,18 @@ Only one stop is named by `:stop`; several stops in one timetable (#159) would n
 slug being the line's symbol in lowercase. `Line.slug` may be null or missing as well, so links name a line by
 `lineParam(line)` (`model/line.ts`: the slug, else the id), and whatever compares a line with the route's `:line` uses
 `isLineParam(line, param)` (the crumbs, the layout's heading and hint, the stop page's line at the stop). Only
-`v1_line_details` takes a slug (version `^1.1`, older nodes are skipped, a slug winning over an id that looks the same);
+`v1_line_details` takes a slug (version `^1.2`, older nodes are skipped, a slug winning over a former slug, which wins
+over an id that looks the same);
 the line's tracks and the stop's timetable are asked for by the id it returns: the line page fetches the details first,
 the stop page turns its line params to ids with `lineIds(params, stopLines)` from the stop's tracks (`fetchTimetableDay`
 takes ids). A param that is an id, or a slug the line no longer has, is replaced in place by the current slug URL once the
 page loaded the line (`canonicalLineParams`, as for stops, with `router.replace`, no history entry); the stop page
-replaces its stop and lines in one go. `lineParams(params, lines)` names the lines shown as URLs do, for the toggling of
+replaces its stop and lines in one go. A former slug of a line (the line renamed since the link was made, ADR 0048) is
+known only to the API: the line page gets the line by it, so it passes `{ [param]: line }` as the `FormerLines` of
+`canonicalLineParams`; the stop page asks `fetchLineDetails` about each of `unknownLineParams(params, stopLines)` (the
+params naming none of the stop's lines) before it shows the stop, so the timetable is asked for by ids from the start,
+and passes the lines found as `FormerLines` to `lineParams`, `lineIds` and `canonicalLineParams`; a param the API
+doesn't know, or fails to answer about, stays as it is. `lineParams(params, lines)` names the lines shown as URLs do, for the toggling of
 lines and the line picker, so an id URL toggles into slug ones.
 
 The lines shown are the route's `:line`, or the ones its `:lines` names, separated by commas (`lines/2,11`, read by
