@@ -68,6 +68,7 @@ import { Temporal } from "@/time";
 import { BREADCRUMB_HOLD_MS } from "@/composables/useBreadcrumbs";
 import { useHeld } from "@/composables/useHeld";
 import { useToday } from "@/composables/useToday";
+import { useRecentTimetablesStore } from "@/stores/recent-timetables";
 import { useSelectionStore } from "@/stores/selection";
 import { useTimetableSettingsStore } from "@/stores/timetable-settings";
 import StopTimetable from "@/components/timetable/StopTimetable.vue";
@@ -210,6 +211,26 @@ function nameBySlug(loaded: Stop) {
         void router.replace({ name: route.name, params, query: route.query, hash: route.hash });
     }
 }
+
+const recent = useRecentTimetablesStore();
+
+// every timetable opened is remembered, from a link too, once the stop and its lines are known; another day of it is
+// the same timetable
+watch([stop, () => shownIds.value.join(",")], ([loaded, shown]) => {
+    if (!loaded) {
+        return;
+    }
+
+    const ids = shown ? shown.split(",") : [];
+    const chosen = linesOfStop(tracks.value ?? []).filter(({ line }) => ids.includes(line.id));
+
+    // lines the stop doesn't have aren't a timetable to come back to
+    if (ids.length > 0 && chosen.length === 0) {
+        return;
+    }
+
+    recent.record(providerId.value, { stops: [loaded], lines: chosen });
+});
 
 /** The day shown; the previous one stays while the next loads, so the page keeps its height and its scroll */
 const departures = shallowRef<Departure[]>([]);

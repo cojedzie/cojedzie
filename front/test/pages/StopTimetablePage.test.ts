@@ -4,6 +4,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from "vue-router";
 import StopTimetablePage from "@/pages/StopTimetablePage.vue";
+import { useRecentTimetablesStore } from "@/stores/recent-timetables";
 import { useSelectionStore } from "@/stores/selection";
 import { useTimetableSettingsStore } from "@/stores/timetable-settings";
 import { Temporal, todayIn } from "@/time";
@@ -124,6 +125,24 @@ describe("StopTimetablePage", () => {
         expect(wrapper.emitted("stop")).toEqual([[stop]]);
         expect(wrapper.emitted("tracks")).toEqual([
             [stop, [expect.objectContaining({ id: "t8" }), expect.objectContaining({ id: "t6" })]],
+        ]);
+    });
+
+    it("remembers every timetable opened, with its lines, but not the day", async () => {
+        const { wrapper, router } = await mountPage("/trojmiasto/timetable/s1/lines/l6?date=2026-11-13");
+        const recent = useRecentTimetablesStore();
+
+        expect(recent.of("trojmiasto")).toEqual([{ stops: [stop], lines: [{ line: six, direction: "Strzyża PKM" }] }]);
+
+        await wrapper.find(".next-day").trigger("click");
+        await flushPromises();
+        expect(recent.of("trojmiasto")).toHaveLength(1);
+
+        await router.push("/trojmiasto/timetable/s1");
+        await flushPromises();
+        expect(recent.of("trojmiasto")).toEqual([
+            { stops: [stop], lines: [] },
+            { stops: [stop], lines: [{ line: six, direction: "Strzyża PKM" }] },
         ]);
     });
 

@@ -7,6 +7,8 @@ import { createMemoryHistory, createRouter, type RouteRecordRaw, useRoute } from
 import TimetablePage from "@/pages/TimetablePage.vue";
 import { routes as appRoutes } from "@/routes";
 import { useHistoryStore } from "@/stores/history";
+import { useRecentTimetablesStore } from "@/stores/recent-timetables";
+import type { RecentTimetable } from "@/timetable";
 import { Temporal } from "@/time";
 
 const get = vi.hoisted(() => vi.fn());
@@ -111,13 +113,13 @@ const routesWithLinePage = [{ ...routes[0], children: [...routes[0].children, li
 
 async function mountSection(
     path = "/trojmiasto/timetable",
-    recent: ReturnType<typeof stop>[] = [],
+    recent: RecentTimetable[] = [],
     withRoutes: typeof routes = routes,
 ) {
     const pinia = createPinia();
     setActivePinia(pinia);
-    for (const chosen of [...recent].reverse()) {
-        useHistoryStore().push({ stop: chosen, date: Temporal.Instant.from("2026-11-10T08:00:00Z") });
+    for (const opened of [...recent].reverse()) {
+        useRecentTimetablesStore().record("trojmiasto", opened);
     }
 
     const router = createRouter({ history: createMemoryHistory(), routes: withRoutes });
@@ -127,7 +129,7 @@ async function mountSection(
     const wrapper = mount({ template: "<router-view />" }, { global: { plugins: [pinia, router], stubs } });
     await flushPromises();
 
-    return { wrapper, router, history: useHistoryStore() };
+    return { wrapper, router, history: useHistoryStore(), recent: useRecentTimetablesStore() };
 }
 
 async function type(wrapper: Awaited<ReturnType<typeof mountSection>>["wrapper"], value: string) {
@@ -205,8 +207,9 @@ describe("TimetablePage's search", () => {
         expect(found.findAll("h3 a, h3 button")).toHaveLength(0);
     });
 
-    it("records a stop chosen in the results as the most recent one", async () => {
-        const { wrapper, history } = await mountSection("/trojmiasto/timetable", [bramka, bramaUp]);
+    it("records a stop chosen in the results in the departures page's recent stops", async () => {
+        const { wrapper, history } = await mountSection();
+        history.push({ stop: bramka as never, date: Temporal.Instant.from("2026-11-10T08:00:00Z") });
 
         await type(wrapper, "Bra");
         await wrapper.findAll("section[aria-label=Przystanki] .entry a")[0].trigger("click");
@@ -214,28 +217,76 @@ describe("TimetablePage's search", () => {
         expect(history.all.map(entry => entry.stop.id)).toEqual(["s1", "s3"]);
     });
 
-    it("shows the recent stops below three characters, opening them without reordering", async () => {
-        const { wrapper, router, history } = await mountSection("/trojmiasto/timetable", [bramka, bramaUp]);
+    it("shows the timetables opened lately until something is typed, opening them without reordering", async () => {
+        const { wrapper, router, recent } = await mountSection("/trojmiasto/timetable", [
+            { stops: [bramka], lines: [] },
+            { stops: [bramaUp], lines: [{ line: lines[0], direction: "Strzyża PKM" }] },
+        ]);
 
-        const recent = () => wrapper.find("section[aria-label='Ostatnio wybierane']");
-        expect(recent().find("h2").text()).toBe("Ostatnio wybierane");
+        const section = () => wrapper.find("section[aria-label=Ostatnio]");
+        expect(section().find("h2").text()).toBe("Ostatnio");
         expect(
-            recent()
+            section()
                 .findAll(".entry")
                 .map(entry => entry.text()),
         ).toEqual(["Bramka 01", "Brama Wyżynna 01"]);
+        expect(
+            section()
+                .findAll(".entry a")
+                .map(link => link.attributes("href")),
+        ).toEqual(["/trojmiasto/timetable/s3", "/trojmiasto/timetable/s1/lines/l1"]);
 
-        await type(wrapper, "Br");
-        expect(recent().find("h2").text()).toBe("Ostatnio wybierane");
+        await type(wrapper, "B");
+        expect(section().exists()).toBe(false);
 
-        await recent().findAll(".entry a")[1].trigger("click");
+        await type(wrapper, "");
+        await section().findAll(".entry a")[1].trigger("click");
         await flushPromises();
 
-        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/s1");
-        expect(history.all.map(entry => entry.stop.id)).toEqual(["s3", "s1"]);
+        // the opened timetable records itself, which keeps its place as it came from the list
+        recent.record("trojmiasto", { stops: [bramaUp], lines: [{ line: lines[0], direction: "Strzyża PKM" }] });
+
+        expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/s1/lines/l1");
+        expect(recent.of("trojmiasto").map(entry => entry.stops[0].id)).toEqual(["s3", "s1"]);
     });
 
-    it("hides the stops section when nothing is typed and no stop was ever chosen", async () => {
+    it("shows only the current provider's timetables, the latest five on a desktop and three on a phone", async () => {
+        const opened = [bramaUp, bramaDown, bramka, lawendowe, strzyza, oliwa].map(stop => ({
+            stops: [stop],
+            lines: [],
+        }));
+        const shown = async () => {
+            const { wrapper, recent } = await mountSection("/trojmiasto/timetable", opened);
+            recent.record("gzm", { stops: [oliwa], lines: [] });
+            await flushPromises();
+
+            return wrapper.findAll("section[aria-label=Ostatnio] .entry").map(entry => entry.text());
+        };
+
+        expect(await shown()).toEqual([
+            "Brama Wyżynna 01",
+            "Brama Wyżynna 02",
+            "Bramka 01",
+            "Lawendowe Wzgórze 01",
+            "Strzyża PKM 01",
+        ]);
+
+        const phone = vi
+            .spyOn(window, "matchMedia")
+            .mockImplementation(
+                query => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as never,
+            );
+        expect(await shown()).toEqual(["Brama Wyżynna 01", "Brama Wyżynna 02", "Bramka 01"]);
+        phone.mockRestore();
+    });
+
+    it("hides the recent timetables while none was opened", async () => {
+        const { wrapper } = await mountSection();
+
+        expect(wrapper.find("section[aria-label=Ostatnio]").exists()).toBe(false);
+    });
+
+    it("hides the stops section while fewer than three characters are typed", async () => {
         const { wrapper } = await mountSection();
 
         expect(wrapper.find("section[aria-label=Przystanki]").exists()).toBe(false);
@@ -303,15 +354,15 @@ describe("TimetablePage's search", () => {
         expect(links.map(link => link.attributes("aria-current"))).toEqual([undefined, "page", undefined]);
     });
 
-    it("marks the open stop current in the recent stops, also at a line's stop", async () => {
-        const { wrapper } = await mountSection("/trojmiasto/timetable/s1/lines/l1", [bramka, bramaUp]);
-
-        const links = wrapper.findAll("section[aria-label='Ostatnio wybierane'] .entry a");
-        expect(links.map(link => link.attributes("href"))).toEqual([
-            "/trojmiasto/timetable/s3",
-            "/trojmiasto/timetable/s1",
+    it("marks the open timetable current in the recent ones, by its stop and its lines", async () => {
+        const { wrapper } = await mountSection("/trojmiasto/timetable/s1/lines/l1", [
+            { stops: [bramaUp], lines: [] },
+            { stops: [bramaUp], lines: [{ line: lines[0] }] },
+            { stops: [bramaUp], lines: [{ line: lines[0] }, { line: lines[1] }] },
         ]);
-        expect(links.map(link => link.attributes("aria-current"))).toEqual([undefined, "page"]);
+
+        const links = wrapper.findAll("section[aria-label=Ostatnio] .entry a");
+        expect(links.map(link => link.attributes("aria-current"))).toEqual([undefined, "page", undefined]);
     });
 
     it("asks to pick a stop or a line while none is open", async () => {
@@ -326,7 +377,11 @@ describe("TimetablePage's search", () => {
     });
 
     it("finds lines by symbol from one character, before the stops, listing their main tracks", async () => {
-        const { wrapper, router } = await mountSection("/trojmiasto/timetable", [bramka], routesWithLinePage);
+        const { wrapper, router } = await mountSection(
+            "/trojmiasto/timetable",
+            [{ stops: [bramka], lines: [] }],
+            routesWithLinePage,
+        );
 
         await type(wrapper, "1");
         expect(lineQueries()).toEqual([{ symbol: "1" }]);
@@ -342,7 +397,6 @@ describe("TimetablePage's search", () => {
         ]);
         expect(wrapper.findAll("section[aria-label]").map(section => section.attributes("aria-label"))).toEqual([
             "Linie",
-            "Ostatnio wybierane",
         ]);
 
         await found.findAll("a")[1].trigger("click");

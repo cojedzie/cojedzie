@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { createApp, nextTick } from "vue";
 import { Temporal } from "@/time";
-import type { Stop } from "@/model";
+import type { Line, Stop } from "@/model";
 import { persistence, flushPersistence } from "@/stores/persistence/plugin";
 import { replaceStorages } from "@/stores/persistence/storages";
 import { useFavouritesStore } from "@/stores/favourites";
 import { useDeparturesSettingsStore } from "@/stores/departures-settings";
 import { useMessagesSettingsStore } from "@/stores/messages-settings";
 import { useHistoryStore } from "@/stores/history";
+import { useRecentTimetablesStore } from "@/stores/recent-timetables";
 import { useSelectionStore } from "@/stores/selection";
 import { useTimetableSettingsStore } from "@/stores/timetable-settings";
 
@@ -90,6 +91,31 @@ describe("persisted store format", () => {
         expect(saved("history")).toEqual({
             entries: [{ stop, date: "2026-10-31T08:00:00.000Z" }],
             settings: { maxEntries: 5 },
+        });
+    });
+
+    it("saves the recent timetables per provider, as stops and lines with their directions", async () => {
+        const line = {
+            id: "l2",
+            symbol: "2",
+            type: "tram",
+            night: false,
+            fast: false,
+            $type: "vnd.cojedzie.line",
+        } as Line;
+
+        await change(useRecentTimetablesStore(), store => {
+            store.record("trojmiasto", { stops: [stop], lines: [] });
+            store.record("trojmiasto", { stops: [stop], lines: [{ line, direction: "Oliwa" }] });
+        });
+
+        expect(saved("recent-timetables")).toEqual({
+            entries: {
+                trojmiasto: [
+                    { stops: [stop], lines: [{ line, direction: "Oliwa" }] },
+                    { stops: [stop], lines: [] },
+                ],
+            },
         });
     });
 
