@@ -18,3 +18,6 @@ attach screenshots when it changes what users see. Finally comment the PR's link
 marker.
 
 Never merge anything, and leave `.github/workflows/` alone: the agent's app may not change workflows.
+
+If a command you need is denied, don't work around it or report that you can't do something: say in your reply which
+command was denied and that the workflow denied it, so the owner can change the workflow.

@@ -15,3 +15,6 @@ didn't when you disagree or the comment is a question. Update the PR's descripti
 decision in it moved. Then re-request a review from the reviewer.
 
 Never merge anything, and leave `.github/workflows/` alone: the agent's app may not change workflows.
+
+If a command you need is denied, don't work around it or report that you can't do something: say in your reply which
+command was denied and that the workflow denied it, so the owner can change the workflow.
