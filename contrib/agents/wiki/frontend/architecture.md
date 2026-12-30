@@ -361,8 +361,13 @@ for: they carry the time zone and the timetable's range. The left column is the 
 (`<router-view name="side">`, the line page) when it has one and `TimetableStartPage`, the search, otherwise, so the
 search sits next to `timetable-stop` and `timetable-stop-lines`. It is the `v-else` of the side router view's slot, so it stays the same instance
 across these routes and what was typed and found survives opening a stop. The right column is the routed page (the
-default view); without one it says "Wybierz przystanek albo linię" on `timetable` and "Wybierz przystanek na trasie
-linii" with the line's symbol on `timetable-line`, from `md` only. The layout doesn't fetch the line: the line page
+default view); without one it is the line board on `timetable` and says "Wybierz przystanek na trasie
+linii" with the line's symbol on `timetable-line`, both from `md` only (on a phone the search shows the board under
+itself). The layout loads every line for the board (`fetchLines`, `src/timetable/lines.ts`: one `v1_line_list`
+request with `limit=1000`, the API's largest page, more than a network has) once per provider, as soon as the start is
+shown (a route without `:line`), and passes them to `TimetableStartPage` too; a failure leaves the board saying "Nie
+udało się wczytać linii." while the search and the recent stops work as before. The start (`timetable`) shows no
+breadcrumbs, as there is nowhere to go back to. The layout doesn't fetch the line: the line page
 emits `line` with the line it loaded, and the hint shows its symbol once it matches the route's `:line`. On a phone
 an open stop's timetable stands alone (the left column is hidden, whenever the route has a `:stop`); otherwise the left
 column does (the search, or the line page). The two columns load on their own, so the layout keeps them at least as
@@ -400,18 +405,27 @@ page scroll to reach a stop. A route shown anew (a line loaded, another directio
 is out of sight.
 
 The search (`pages/TimetableStartPage.vue`) is a stack of `UiSection`s, so its headers look like the departures page's
-and the stop timetable's: "Rozkłady jazdy" has one field, "Przystanek lub linia", and one 400 ms
-debounce per change of it. Its "Linie" section, above the stops, finds lines whose symbol starts with the query (the
-API's case-insensitive prefix, so "n1" finds N1) from one character and lists their main tracks, one row each,
-"`LineSymbol` Lawendowe Wzgórze → Strzyża PKM" (`trackEndsLabel`: the track's `origin` → `destination`, only
-"→ Strzyża PKM" from a node without `origin`). `searchLineTracks` (`components/line/search.ts`) asks `v1_line_list`
-with `symbol`, then the tracks of the first ten lines found in one `v1_track_list` request (`line=<id>,<id>…`,
-version `^1.1` for `kind`, limit 100), without `embed=stops`; `mainTracksOfLines` (`src/timetable/tracks.ts`) keeps
-the main ones, grouped by line in the lines' display order, and gives a line without a main track one row of its
-symbol alone. A late answer is dropped, the rows stay until the next query's answer, and the section is hidden when no
-line matches or the search fails. A row links to `timetable-line` with `?track=<id>`, a lone line without it (only
-when `router.hasRoute("timetable-line")`, otherwise the rows aren't links); the rows are the page's own, styled like
-the stop rows (`list-underlined`).
+and the stop timetable's: "Rozkłady jazdy" has one field, "Linia lub przystanek", and one 400 ms
+debounce per change of it. Until something is typed it shows the recent stops, "Ostatnio wybierane" (hidden while the history is
+empty, so a first visit has none) and then the line board, which from `md` it hides, as the layout's right column
+shows it next to the search; typing replaces both with the results. The line board (`components/line/LineBoard.vue`,
+the section "Wszystkie linie", story `Timetable/Line Board`) is every line of the provider as a tile of its
+`LineSymbol simple` (no type icon, the group naming the type; a night line keeps its dark badge), at least 44×44px,
+labelled "Linia 8" and linking where `line-to` says (the line page, without `?track=`: the page picks the direction),
+grouped by type (`groupLinesByType`: "Tramwaje", "Trolejbusy", "Autobusy", then trains, other and unknown types, a type
+without lines having no group, night and fast lines staying with their type), numbers first in numeric order, then
+symbols starting with a letter ("3", "10", "111", "N1"). Its "Linie" section, above the stops, finds lines whose symbol
+starts with the query (the API's case-insensitive prefix, so "n1" finds N1) from one character and lists them one row
+each, "`LineSymbol` Cisowa SKM ↔ Gdynia Dworzec Gł. PKP" (`linesWithEnds`, `src/timetable/tracks.ts`: the ends of the
+line's first main track, "↔" when it has another main track, the way back, "→" when it is the only one, only
+"→ Strzyża PKM" from a node without `origin`, the symbol alone without a main track). Lines whose operator names no
+main track (#359) have none until the import derives them. `searchLines` (`components/line/search.ts`) asks
+`v1_line_list` with `symbol`, then the tracks of the first ten lines found in one `v1_track_list` request
+(`line=<id>,<id>…`, version `^1.1` for `kind`, limit 100), without `embed=stops`. A late answer is dropped, the rows
+stay until the next query's answer, and the section is hidden when no line matches or the search fails. A row links to
+`timetable-line` without `?track=`, the direction being chosen on the line page (only when
+`router.hasRoute("timetable-line")`, otherwise the rows aren't links); the rows are the page's own, styled like the stop
+rows (`list-underlined`).
 Its "Przystanki" section searches stop groups by name from three characters, through `searchStopGroups`
 (`components/stop-picker/search.ts`, framework-free, taking the API client, shared with `StopPicker` so both find stops
 alike, each with its main destinations: `embed=destinations&destinations=main`); a late answer to an older query is dropped, and an empty answer
@@ -419,9 +433,9 @@ says "Brak przystanków dla „…”". The results stay while a longer query is
 flicker away while typing; the spinner shows only while there are none yet. Group names are only headings (timetables
 are of single stops); each stop is a `StopPickerEntry` whose `primary-action` is `TimetableStopLink`
 (`components/timetable/`), a stretched router link to `timetable-stop` with only the stop's slug, so a newly opened
-stop starts at today. Below three characters the section is "Ostatnio wybierane", the history store rendered by
+stop starts at today. "Ostatnio wybierane" is the history store rendered by
 `StopPickerHistory`, whose scoped `primary-action` slot (receiving the stop) the search fills with the same link; by
-default it adds the stop to the departures board's selection. It is hidden while the history is empty. A link in
+default it adds the stop to the departures board's selection. A link in
 the results pushes the stop it opens to the history, shared with the departures page (`remember`); one in the recent
 stops doesn't, as on the departures page, so the list doesn't reorder under the rider, who on a wide screen still sees
 it next to the opened stop. Deep links and `StopDetailsDialog` don't record either. The lists look like `StopPicker`'s

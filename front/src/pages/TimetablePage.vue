@@ -1,7 +1,8 @@
 <template>
     <div class="page-container timetable-page">
         <header class="header">
-            <ui-breadcrumbs :crumbs="crumbs" class="trail" />
+            <!-- the start has nowhere to go back to -->
+            <ui-breadcrumbs v-if="route.name !== 'timetable'" :crumbs="crumbs" class="trail" />
             <!-- what the page is about, a line at a stop naming both; on the search its own section's title says it -->
             <h1 class="heading" :class="{ 'visually-hidden': !onLineRoute && !route.params.stop }">
                 <template v-if="route.params.stop">
@@ -46,7 +47,7 @@
                     <div class="side-pane">
                         <router-view v-slot="{ Component }" name="side">
                             <component :is="Component" v-if="Component" @line="line = $event" />
-                            <timetable-start-page v-else />
+                            <timetable-start-page v-else :all-lines="allLines" :all-lines-failed="allLinesFailed" />
                         </router-view>
                     </div>
                 </div>
@@ -63,7 +64,8 @@
                         Wybierz przystanek na trasie linii
                         <line-symbol v-if="line && isLineParam(line, route.params.line)" :line="line" />
                     </p>
-                    <p v-else class="hint">Wybierz przystanek albo linię</p>
+                    <!-- from md every line fills the column while no line or stop is open, the search next to it -->
+                    <line-board v-else :lines="allLines" :failed="allLinesFailed" :line-to="lineTo" class="board" />
                 </router-view>
             </div>
         </div>
@@ -71,7 +73,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef } from "vue";
+import { computed, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { type RouteLocationRaw, useRoute, useRouter } from "vue-router";
 import {
     isLineParam,
@@ -82,8 +84,10 @@ import {
     type StopWithDestinations,
     type Track,
 } from "@/model";
+import api from "@/api";
 import {
     canonicalTimetablePath,
+    fetchLines,
     lineParams,
     linesOfStop,
     timetableTitle,
@@ -96,6 +100,7 @@ import { useHeightWhileBusy } from "@/composables/useHeightWhileBusy";
 import { useDocumentHead } from "@/composables/useDocumentHead";
 import { useHeld } from "@/composables/useHeld";
 import { useSelectionStore } from "@/stores/selection";
+import LineBoard from "@/components/line/LineBoard.vue";
 import LineSymbol from "@/components/line/LineSymbol.vue";
 import StopDestinations from "@/components/stop/StopDestinations.vue";
 import StopLabel from "@/components/stop/StopLabel.vue";
@@ -125,6 +130,46 @@ const line = shallowRef<Line | null>(null);
 const stop = shallowRef<StopWithDestinations | null>(null);
 /** The tracks through the stop the stop's timetable loaded, their lines listed by the line picker */
 const stopTracks = shallowRef<{ stop: Stop; tracks: Track[] } | null>(null);
+
+/**
+ * Every line of the provider, for the start's line board: loaded once the start is shown (no line open), and once per
+ * provider; `null` while loading
+ */
+const allLines = shallowRef<Line[] | null>(null);
+/** Every line couldn't be loaded; the board says so, the search works all the same */
+const allLinesFailed = ref(false);
+let allLinesOf: string | undefined;
+
+watch(
+    () => [route.params.provider as string, route.params.line !== undefined] as const,
+    async ([provider, lineOpen]) => {
+        if (lineOpen || allLinesOf === provider) {
+            return;
+        }
+
+        allLinesOf = provider;
+        allLines.value = null;
+        allLinesFailed.value = false;
+
+        try {
+            const lines = await fetchLines(api);
+            // a late answer for another provider is dropped
+            if (allLinesOf === provider) {
+                allLines.value = lines;
+            }
+        } catch {
+            if (allLinesOf === provider) {
+                allLinesFailed.value = true;
+            }
+        }
+    },
+    { immediate: true },
+);
+
+// a line on the board opens its page, which picks the direction; a router without it (a test's) shows no links
+const lineTo = router.hasRoute("timetable-line")
+    ? (line: Line) => ({ name: "timetable-line", params: { line: lineParam(line) } })
+    : undefined;
 
 const crumbs = useBreadcrumbs(() => ({ line: line.value, stop: stop.value }));
 
@@ -315,7 +360,14 @@ const choose = (lines: Line[]) => void router.push(linesAtStop(lines.map(linePar
     }
 }
 
-/* on a phone the left column stands alone, without the hint for the empty right column */
+/* on a phone the left column stands alone, without the hint or the board for the empty right column: the search
+   shows the board under itself there */
+.board {
+    @variant max-md {
+        display: none;
+    }
+}
+
 .hint {
     padding-block: --spacing(16);
     color: var(--color-muted);

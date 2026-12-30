@@ -18,6 +18,7 @@
  */
 
 export * from "./fetch";
+export * from "./lines";
 export * from "./tracks";
 export * from "./model";
 export * from "./page";
