@@ -21,7 +21,7 @@ import type { ApiClient } from "@/api/client";
 import type { Endpoints } from "@/api/endpoints";
 import type { UrlParams } from "@/api/utils";
 import { Temporal } from "@/time";
-import type { Departure, Line, Track } from "@/model";
+import type { Departure, Line, Stop, Track } from "@/model";
 
 /**
  * Which entries make up a day (ADR 0029). Provisional: the views are to be tried with it, so nothing may depend on
@@ -33,7 +33,8 @@ export const TIMETABLE_DAY_MODE: "calendar" | "service" | "extended" = "extended
 export const TIMETABLE_PAGE_SIZE = 1000;
 
 export type TimetableDayQuery = {
-    stop: string;
+    /** The stop's id, or several stops' ids: a multi-stop timetable */
+    stop: string | string[];
     /** Only these lines' entries; all of them without any */
     lines?: string[];
     /** The day in the provider's time zone */
@@ -43,24 +44,27 @@ export type TimetableDayQuery = {
 type Client = ApiClient<Endpoints, "provider">;
 
 /**
- * Fetches every timetable entry of a stop's day. Entries carry only a reference of their line, so the lines are
- * filled in from the stop's tracks, fetched unless given; a line no track of the stop has anymore shows its id as the
- * symbol.
+ * Fetches every timetable entry of a stop's day, or of several stops' in one go. Entries carry only references of
+ * their line and stop, so the lines are filled in from the stops' tracks, fetched unless given (a line no track of the
+ * stops has anymore shows its id as the symbol), and the stops from the ones given (a reference without them).
  */
 export async function fetchTimetableDay(
     client: Client,
     query: TimetableDayQuery,
     tracks?: Track[],
+    stops: Stop[] = [],
 ): Promise<Departure[]> {
     const [entries, known] = await Promise.all([
         fetchEntries(client, query),
-        tracks ?? fetchStopTracks(client, query.stop),
+        tracks ?? Promise.all([query.stop].flat().map(stop => fetchStopTracks(client, stop))).then(all => all.flat()),
     ]);
     const lines = new Map(known.map(track => [track.line.id, track.line]));
+    const named = new Map(stops.map(stop => [stop.id, stop]));
 
     return entries.map((entry): Departure => ({
         ...entry,
         line: lines.get(entry.line.id) ?? unknownLine(entry.line.id),
+        stop: named.get(entry.stop.id) ?? (entry.stop as Stop),
         scheduled: Temporal.Instant.from(entry.scheduled),
         estimated: entry.estimated ? Temporal.Instant.from(entry.estimated) : null,
         serviceDay: entry.serviceDay ? Temporal.PlainDate.from(entry.serviceDay) : null,
@@ -69,9 +73,14 @@ export async function fetchTimetableDay(
 
 async function fetchEntries(client: Client, { stop, lines, date }: TimetableDayQuery) {
     const entries = [];
+    // the stop's endpoint adds the stops of its `stop` to the one it is of
+    const [first, ...others] = [stop].flat();
 
     for (let offset = 0; ; offset += TIMETABLE_PAGE_SIZE) {
         const query: UrlParams = { date: date.toString(), day: TIMETABLE_DAY_MODE };
+        if (others.length > 0) {
+            query.stop = others.join(",");
+        }
         // the API takes a comma-separated list
         if (lines?.length) {
             query.line = lines.join(",");
@@ -79,7 +88,7 @@ async function fetchEntries(client: Client, { stop, lines, date }: TimetableDayQ
 
         const { data } = await client.get("v1_stop_timetable", {
             version: "^1.0",
-            params: { stop },
+            params: { stop: first },
             query: { ...query, limit: TIMETABLE_PAGE_SIZE, offset },
         });
 
@@ -145,7 +154,8 @@ export async function fetchLineDetails(client: Client, line: string): Promise<Li
     }
 }
 
-function isNotFound(error: unknown): boolean {
+/** Whether the API answered that what was asked for doesn't exist (404) */
+export function isNotFound(error: unknown): boolean {
     return (error as { response?: { status?: number } } | null)?.response?.status === 404;
 }
 

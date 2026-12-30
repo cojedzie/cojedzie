@@ -98,4 +98,20 @@ describe("API client", () => {
         await expect(request).resolves.toBeUndefined();
         expect(get).toHaveBeenCalledOnce();
     });
+
+    it("throws an answer saying the request is wrong at once, without blaming the node", async () => {
+        const { default: client } = await import("@/api");
+        const { bindClientContext } = await import("@/api/context");
+        const nodeFailed = vi.fn().mockResolvedValue(undefined);
+        bindClientContext({
+            network: { available: () => [node as never], update: async () => {}, nodeFailed },
+            provider: () => undefined,
+        });
+        const notFound = Object.assign(new Error("Not Found"), { response: { status: 404 } });
+        get.mockRejectedValue(notFound);
+
+        await expect(client.get("v1_provider_list", { version: "^1.0" })).rejects.toBe(notFound);
+        expect(get).toHaveBeenCalledOnce();
+        expect(nodeFailed).not.toHaveBeenCalled();
+    });
 });

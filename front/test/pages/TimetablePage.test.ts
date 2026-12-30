@@ -481,18 +481,28 @@ describe("TimetablePage's header", () => {
         s2: [through("t8b", "main", line("l8", "8", "tram"), "Łostowice")],
     };
 
-    /** The stop timetable, reporting each stop it opens and its tracks once the test lets it */
+    /** The stop timetable, reporting the stops it opens and their tracks once the test lets it */
     const stopPage = defineComponent({
-        emits: ["stop", "tracks"],
+        emits: ["stops", "tracks"],
         setup(_, { emit }) {
             const route = useRoute();
             watch(
                 () => route.params.stop as string,
-                async id => {
+                async param => {
                     await loaded;
-                    const found = [bramaUp, bramaDown].find(stop => stop.id === id)!;
-                    emit("stop", { ...found, destinations: destinationsOf[found.id] });
-                    emit("tracks", found, tracksOf[found.id]);
+                    const ids = param.split(",");
+                    const found = [bramaUp, bramaDown].filter(stop => ids.includes(stop.id));
+                    const missing = ids.filter(id => !found.some(stop => stop.id === id));
+                    emit(
+                        "stops",
+                        found.map(stop => ({ ...stop, destinations: destinationsOf[stop.id] })),
+                        missing,
+                    );
+                    emit(
+                        "tracks",
+                        found,
+                        found.flatMap(stop => tracksOf[stop.id]),
+                    );
                 },
                 { immediate: true },
             );
@@ -594,7 +604,7 @@ describe("TimetablePage's header", () => {
     /** The stops under the heading, by the ids their labels show */
     const stops = (wrapper: Wrapper) =>
         wrapper
-            .findAll("header section[aria-labelledby=timetable-stops]")
+            .findAll("header .chosen-stops")
             .flatMap(section => section.findAllComponents({ name: "StopLabel" }))
             .map(label => label.props("stop").id);
 
@@ -968,6 +978,48 @@ describe("TimetablePage's header", () => {
             load();
             const onLine = await mountSection("/trojmiasto/timetable/lines/l8", [], routes, pages);
             expect(picker(onLine.wrapper).exists()).toBe(false);
+        });
+    });
+
+    describe("of several stops", () => {
+        const removeButtons = (wrapper: Wrapper) =>
+            wrapper
+                .findAll("header .chosen-stops button[aria-label^='Usuń']")
+                .map(button => button.attributes("aria-label"));
+
+        it("lists them, each removable, the crumbs saying how many", async () => {
+            load();
+            const { wrapper, router } = await mountSection(
+                "/trojmiasto/timetable/s1,s2?date=2026-11-13",
+                [],
+                routes,
+                pages,
+            );
+
+            expect(stops(wrapper)).toEqual(["s1", "s2"]);
+            expect(crumbs(wrapper)).toEqual(["Rozkład", "2 przystanki"]);
+            expect(removeButtons(wrapper)).toEqual([
+                "Usuń przystanek Brama Wyżynna 01",
+                "Usuń przystanek Brama Wyżynna 02",
+            ]);
+
+            await wrapper.find("header .chosen-stops button[aria-label^='Usuń']").trigger("click");
+            await flushPromises();
+
+            // the last stop stays
+            expect(router.currentRoute.value.fullPath).toBe("/trojmiasto/timetable/s2?date=2026-11-13");
+            expect(stops(wrapper)).toEqual(["s2"]);
+            expect(removeButtons(wrapper)).toEqual([]);
+        });
+
+        it("tells a stop the provider doesn't have from one still loading", async () => {
+            const { wrapper } = await mountSection("/trojmiasto/timetable/s1,gone", [], routes, pages);
+            expect(wrapper.find("header .chosen-stops").text()).not.toContain("Nie znaleziono");
+
+            load();
+            await flushPromises();
+            expect(stops(wrapper)).toEqual(["s1"]);
+            expect(wrapper.find("header .chosen-stops").text()).toContain("Nie znaleziono przystanku „gone”");
         });
     });
 });

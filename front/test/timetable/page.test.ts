@@ -26,6 +26,8 @@ import {
     lineIds,
     lineParams,
     stopLinesRoute,
+    stopsCountLabel,
+    timetableStopsFromParams,
     timetableDateFromQuery,
     timetableDateQuery,
     timetableLinesFromParams,
@@ -162,6 +164,66 @@ describe("canonicalStopParams", () => {
     it("leaves a stop named by its slug, or one without a slug named by its id", () => {
         expect(canonicalStopParams({ provider: "p", stop: "brama-wyzynna-01" }, stop)).toBeNull();
         expect(canonicalStopParams({ provider: "p", stop: "1001" }, { id: "1001", slug: null })).toBeNull();
+    });
+});
+
+describe("a multi-stop timetable", () => {
+    it("reads its stops from the URL, separated by commas, each once", () => {
+        expect(timetableStopsFromParams({ stop: "piotrkowska-01" })).toEqual(["piotrkowska-01"]);
+        expect(timetableStopsFromParams({ stop: "piotrkowska-01,piotrkowska-03,piotrkowska-01" })).toEqual([
+            "piotrkowska-01",
+            "piotrkowska-03",
+        ]);
+        expect(timetableStopsFromParams({})).toEqual([]);
+    });
+
+    it("leads to its stops, keeping the lines and the day", () => {
+        expect(stopLinesRoute("p", ["a", "b"], ["2", "8"], "2026-11-13")).toEqual({
+            name: "timetable-stop-lines",
+            params: { provider: "p", stop: "a,b", lines: "2,8" },
+            query: { date: "2026-11-13" },
+        });
+    });
+
+    it("names its stops by their slugs, leaving the ones it doesn't know", () => {
+        const stops = [
+            { id: "1001", slug: "brama-wyzynna-01" },
+            { id: "1002", slug: "brama-wyzynna-02" },
+        ];
+
+        expect(canonicalStopParams({ provider: "p", stop: "1001,1002,gone" }, stops)).toEqual({
+            provider: "p",
+            stop: "brama-wyzynna-01,brama-wyzynna-02,gone",
+        });
+        expect(canonicalStopParams({ provider: "p", stop: "brama-wyzynna-01,brama-wyzynna-02" }, stops)).toBeNull();
+        expect(canonicalTimetablePath("p", stops)).toBe("/p/timetable/brama-wyzynna-01,brama-wyzynna-02");
+    });
+
+    it("says how many stops it is of, in the Polish plural forms", () => {
+        expect([2, 4, 5, 12, 14, 21, 22, 25, 112, 122].map(stopsCountLabel)).toEqual([
+            "2 przystanki",
+            "4 przystanki",
+            "5 przystanków",
+            "12 przystanków",
+            "14 przystanków",
+            "21 przystanków",
+            "22 przystanki",
+            "25 przystanków",
+            "112 przystanków",
+            "122 przystanki",
+        ]);
+    });
+
+    it("is titled by its stops", () => {
+        const stops = [
+            { name: "Piotrkowska", variant: "01" },
+            { name: "Piotrkowska", variant: "03" },
+        ];
+
+        expect(timetableTitle(stops)).toBe("Rozkład jazdy na przystankach Piotrkowska 01, Piotrkowska 03 – Co Jedzie?");
+        expect(timetableTitle(stops, { symbol: "8" })).toBe(
+            "Rozkład jazdy linii 8 na przystankach Piotrkowska 01, Piotrkowska 03 – Co Jedzie?",
+        );
     });
 });
 

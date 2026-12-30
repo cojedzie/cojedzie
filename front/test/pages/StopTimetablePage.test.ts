@@ -41,7 +41,7 @@ const stubs = {
     LineSymbol: { props: ["line"], template: "<span class='symbol'>{{ line.symbol }}</span>" },
     StopTimetable: {
         name: "StopTimetable",
-        props: ["departures", "date", "view", "grouping", "now", "loading", "lineTo"],
+        props: ["departures", "date", "view", "grouping", "now", "loading", "lineTo", "showStops"],
         emits: ["update:date", "update:view", "update:grouping"],
         template: `<div class="timetable" :data-date="date.toString()" :data-view="view">
             <button class="next-day" @click="$emit('update:date', date.add({ days: 1 }))" />
@@ -116,9 +116,9 @@ describe("StopTimetablePage", () => {
             expect.objectContaining({ params: { stop: "s1" }, query: { destinations: "main" } }),
         );
 
-        expect(wrapper.emitted("stop")).toEqual([[stop]]);
+        expect(wrapper.emitted("stops")).toEqual([[[stop], []]]);
         expect(wrapper.emitted("tracks")).toEqual([
-            [stop, [expect.objectContaining({ id: "t8" }), expect.objectContaining({ id: "t6" })]],
+            [[stop], [expect.objectContaining({ id: "t8" }), expect.objectContaining({ id: "t6" })]],
         ]);
     });
 
@@ -251,6 +251,71 @@ describe("StopTimetablePage", () => {
         );
         // the line's timetable is asked for by its id from the start, never by the former slug
         expect([...new Set(timetableQueries().map(query => query.line))]).toEqual(["l8,l6,x"]);
+    });
+
+    describe("of several stops", () => {
+        const other = { ...stop, id: "s2", variant: "02", destinations: [] };
+
+        beforeEach(() => {
+            get.mockImplementation(async (endpoint: string, { params }) => {
+                switch (endpoint) {
+                    case "v1_stop_details":
+                        if (params.stop.startsWith("gone")) {
+                            throw notFound;
+                        }
+                        return { data: params.stop === "s2" ? other : stop };
+                    case "v1_stop_tracks":
+                        // both stops are on line 8's track
+                        return {
+                            data:
+                                params.stop === "s2"
+                                    ? [{ order: 3, track: { id: "t8", line: eight } }]
+                                    : [
+                                          { order: 1, track: { id: "t8", line: eight } },
+                                          { order: 2, track: { id: "t6", line: six, destination: strzyza } },
+                                      ],
+                        };
+                    case "v1_line_details":
+                        throw notFound;
+                    default:
+                        return { data: [] };
+                }
+            });
+        });
+
+        it("shows them as one timetable, saying which stop each run leaves from, without a missing one", async () => {
+            const { wrapper } = await mountPage("/trojmiasto/timetable/s1,gone,s2/lines/l8");
+
+            expect(get).toHaveBeenCalledWith(
+                "v1_stop_timetable",
+                expect.objectContaining({
+                    params: { stop: "s1" },
+                    query: expect.objectContaining({ stop: "s2", line: "l8" }),
+                }),
+            );
+            expect(wrapper.emitted("stops")).toEqual([[[stop, other], ["gone"]]]);
+            expect(wrapper.emitted("tracks")).toEqual([
+                [
+                    [stop, other],
+                    [expect.objectContaining({ id: "t8" }), expect.objectContaining({ id: "t6" })],
+                ],
+            ]);
+            expect(wrapper.findComponent({ name: "StopTimetable" }).props("showStops")).toBe(true);
+        });
+
+        it("leads from a line's table to the stops limited to the line", async () => {
+            const { wrapper } = await mountPage("/trojmiasto/timetable/s1,s2");
+            const lineTo = wrapper.findComponent({ name: "StopTimetable" }).props("lineTo");
+
+            expect(lineTo(six)).toMatchObject({ params: { stop: "s1,s2", lines: "l6" } });
+        });
+
+        it("says so when none of them is found", async () => {
+            const { wrapper } = await mountPage("/trojmiasto/timetable/gone,gone-too");
+
+            expect(wrapper.text()).toContain("Nie znaleziono tych przystanków.");
+            expect(timetableQueries()).toEqual([]);
+        });
     });
 
     it("shows a stop's day of all lines, today without a date", async () => {

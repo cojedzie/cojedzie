@@ -72,6 +72,7 @@ Don't write one for local implementation details that the code and the wiki alre
 | [0047](0047-the-agent-runs-in-auto-mode-and-follows-ci-on-its-own-prs.md) | The agent runs in auto mode on its own runner, and follows CI on its own PRs | Accepted |
 | [0048](0048-renamed-stops-and-lines-keep-their-former-slugs-as-aliases.md) | Renamed stops and lines keep their former slugs as aliases | Accepted |
 | [0049](0049-a-stops-timetable-has-one-mode-for-any-number-of-lines.md) | A stop's timetable has one mode for any number of lines, its side column follows the way in | Accepted |
+| [0050](0050-a-multi-stop-timetable-lists-its-stops-in-the-url.md) | A multi-stop timetable lists its stops in the URL | Accepted |
 
 <!-- Add a row for each new ADR: | [0001](0001-short-title.md) | Title | Accepted | -->
 

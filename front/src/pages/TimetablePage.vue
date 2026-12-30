@@ -33,21 +33,14 @@
             </div>
             <!-- the stops the timetable is of, each with its directions and lines, the lines leading where the line
                  picker does -->
-            <section v-if="stopOpen" class="stops" aria-labelledby="timetable-stops">
-                <h2 id="timetable-stops" class="stops-title">Przystanki</h2>
-                <div class="stop">
-                    <stop-label v-if="headingStop" :stop="headingStop" class="stop-name" />
-                    <span v-else class="stop-name pending">Przystanek</span>
-                    <stop-destinations
-                        v-if="headingStop?.destinations?.length"
-                        :destinations="headingStop.destinations"
-                        :line-to="lineAtStop"
-                        :current="shownLines"
-                        wrap
-                        class="destinations"
-                    />
-                </div>
-            </section>
+            <chosen-stops
+                v-if="stopOpen"
+                :stops="chosenStops"
+                :line-to="lineAtStop"
+                :current="shownLines"
+                class="stops"
+                @remove="removeStop"
+            />
         </header>
         <div ref="columns" class="columns" :class="{ 'with-main': stopOpen }">
             <!-- a line's route or the search, as the rider came (`timetableSideLine`), not by the number of lines; the same
@@ -67,8 +60,8 @@
                     <component
                         :is="Component"
                         v-if="Component"
-                        @stop="stop = $event"
-                        @tracks="(stop: Stop, tracks: Track[]) => (stopTracks = { stop, tracks })"
+                        @stops="(stops: StopWithDestinations[], missing: string[]) => (opened = { stops, missing })"
+                        @tracks="(stops: Stop[], tracks: Track[]) => (loadedTracks = { stops, tracks })"
                     />
                     <p v-else-if="onLineRoute" class="hint">
                         Wybierz przystanek na trasie linii
@@ -102,6 +95,7 @@ import {
     stopLinesRoute,
     timetableLinesFromParams,
     timetableSideLine,
+    timetableStopsFromParams,
     toggleLine,
 } from "@/timetable";
 import { BREADCRUMB_HOLD_MS, useBreadcrumbs } from "@/composables/useBreadcrumbs";
@@ -110,8 +104,7 @@ import { useDocumentHead } from "@/composables/useDocumentHead";
 import { useHeld } from "@/composables/useHeld";
 import { useSelectionStore } from "@/stores/selection";
 import LineSymbol from "@/components/line/LineSymbol.vue";
-import StopDestinations from "@/components/stop/StopDestinations.vue";
-import StopLabel from "@/components/stop/StopLabel.vue";
+import ChosenStops, { type ChosenStop } from "@/components/stop-picker/ChosenStops.vue";
 import TimetableLinePicker from "@/components/timetable/TimetableLinePicker.vue";
 import UiBreadcrumbs from "@/components/ui/UiBreadcrumbs.vue";
 import UiIcon from "@/components/ui/UiIcon.vue";
@@ -136,10 +129,23 @@ useHeightWhileBusy(useTemplateRef("columns"));
 
 /** The line the line page loaded, named by the hint and the breadcrumbs without fetching it again */
 const line = shallowRef<Line | null>(null);
-/** The stop the stop's timetable loaded, named by the breadcrumbs */
-const stop = shallowRef<StopWithDestinations | null>(null);
-/** The tracks through the stop the stop's timetable loaded, their lines listed by the line picker */
-const stopTracks = shallowRef<{ stop: Stop; tracks: Track[] } | null>(null);
+/** The stops the stop's timetable loaded, named by the heading and the breadcrumbs, and the ones it didn't find */
+const opened = shallowRef<{ stops: StopWithDestinations[]; missing: string[] } | null>(null);
+/** The tracks through the stops the stop's timetable loaded, their lines listed by the line picker */
+const loadedTracks = shallowRef<{ stops: Stop[]; tracks: Track[] } | null>(null);
+
+/** The stops as the URL names them: one, or several in a multi-stop timetable */
+const stopNames = computed(() => timetableStopsFromParams(route.params));
+
+/** The stop loaded that the URL names so */
+const openedStop = (name: string) => opened.value?.stops.find(stop => isStopParam(stop, name)) ?? null;
+/** Whether what was loaded is of the stops the URL names, each loaded or not found */
+const ofRoute = (stops: Stop[], missing: string[] = []) =>
+    stopNames.value.length > 0 &&
+    stopNames.value.every(name => missing.includes(name) || stops.some(stop => isStopParam(stop, name)));
+
+/** The one stop of a stop's timetable, for the crumbs; a multi-stop timetable's crumb is their number */
+const stop = computed(() => (stopNames.value.length === 1 ? openedStop(stopNames.value[0]) : null));
 
 const crumbs = useBreadcrumbs(() => ({ line: line.value, stop: stop.value }));
 
@@ -158,22 +164,32 @@ const headingLine = useHeld(
     () => (line.value && isLineParam(line.value, route.params.line) ? line.value : null),
     BREADCRUMB_HOLD_MS,
 );
-const headingStop = useHeld(
-    () => (stop.value && isStopParam(stop.value, route.params.stop) ? stop.value : null),
-    BREADCRUMB_HOLD_MS,
+const headingStop = useHeld(() => stop.value, BREADCRUMB_HOLD_MS);
+
+/** The stops listed under the heading, as the URL names them, each once it is loaded */
+const chosenStops = computed((): ChosenStop[] =>
+    stopNames.value.map(param => ({
+        param,
+        stop: openedStop(param) ?? (stopNames.value.length === 1 ? headingStop.value : null),
+        missing: opened.value?.missing.includes(param) && ofRoute(opened.value.stops, opened.value.missing),
+    })),
 );
 
-// the line picker lists the open stop's lines once they are loaded, and switches between them on the same day
-const stopLines = computed(() =>
-    stopTracks.value && isStopParam(stopTracks.value.stop, route.params.stop)
-        ? linesOfStop(stopTracks.value.tracks)
-        : [],
+// the line picker lists the open stops' lines once they are loaded, and switches between them on the same day
+const stopTracks = computed(() =>
+    loadedTracks.value && ofRoute(loadedTracks.value.stops, opened.value?.missing) ? loadedTracks.value.tracks : null,
 );
+const stopLines = computed(() => linesOfStop(stopTracks.value ?? []));
 const sameDay = computed(() => (typeof route.query.date === "string" ? route.query.date : undefined));
 
 // the lines chosen limit the stop's timetable to them, none show all of them; always on the same day
 const linesAtStop = (lines: string[]): RouteLocationRaw =>
-    stopLinesRoute(route.params.provider as string, route.params.stop as string, lines, sameDay.value);
+    stopLinesRoute(route.params.provider as string, stopNames.value, lines, sameDay.value);
+
+// a stop removed keeps the lines shown and the day
+const stopsWithLines = (stops: string[]): RouteLocationRaw =>
+    stopLinesRoute(route.params.provider as string, stops, shownLines.value, sameDay.value);
+const removeStop = (param: string) => void router.push(stopsWithLines(stopNames.value.filter(name => name !== param)));
 
 // a line under the stop's name leads to it alone, or toggled among the lines shown (a shift, ctrl or cmd click)
 const lineAtStop = (line: Line, toggle = false): RouteLocationRaw =>
@@ -211,16 +227,11 @@ const pickedLines = computed((): Line[] =>
 const trackRoute = computed((): RouteLocationRaw | null => {
     const [only, ...others] = shownLines.value;
 
-    if (
-        only === undefined ||
-        others.length > 0 ||
-        !stopTracks.value ||
-        !isStopParam(stopTracks.value.stop, route.params.stop)
-    ) {
+    if (only === undefined || others.length > 0 || !stopTracks.value) {
         return null;
     }
 
-    const lineTracks = stopTracks.value.tracks.filter(track => isLineParam(track.line, only));
+    const lineTracks = stopTracks.value.filter(track => isLineParam(track.line, only));
     const shown = chooseTrack(lineTracks, { query: route.query.track });
 
     return shown
@@ -240,15 +251,19 @@ useDocumentHead(() => {
     const stopOpened = stopOpen.value;
     // a stop limited to one line is about that line too, several lines are only about the stop
     const lineOpened = onLineRoute.value || (stopOpened && shownLines.value.length === 1);
-    const openStop = stopOpened && stop.value && isStopParam(stop.value, route.params.stop) ? stop.value : null;
+    // a multi-stop timetable is about the stops found, once each of them is loaded
+    const openStops =
+        stopOpened && opened.value && ofRoute(opened.value.stops, opened.value.missing) && opened.value.stops.length > 0
+            ? stopNames.value.flatMap(name => openedStop(name) ?? [])
+            : null;
     const lineOfPage = line.value && isLineParam(line.value, route.params.line) ? line.value : null;
     const openLine = !lineOpened ? null : onLineRoute.value ? lineOfPage : (pickedLines.value[0] ?? null);
-    const loaded = (!stopOpened || openStop) && (!lineOpened || openLine);
+    const loaded = (!stopOpened || openStops) && (!lineOpened || openLine);
 
     return {
-        title: timetableTitle(openStop, openLine),
+        title: timetableTitle(openStops, openLine),
         canonical: loaded
-            ? window.location.origin + canonicalTimetablePath(route.params.provider as string, openStop, openLine)
+            ? window.location.origin + canonicalTimetablePath(route.params.provider as string, openStops, openLine)
             : null,
     };
 });
@@ -324,30 +339,9 @@ const choose = (lines: Line[]) => void router.push(linesAtStop(lines.map(linePar
     }
 }
 
-/* the stops under the heading, titled like a list's header */
+/* the stops under the heading */
 .stops {
     margin-block-start: --spacing(4);
-}
-
-.stops-title {
-    margin: 0 0 --spacing(1);
-    color: var(--color-muted);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-medium);
-}
-
-.stop-name {
-    font-size: var(--text-lg);
-    font-weight: var(--font-weight-medium);
-}
-
-.pending {
-    color: var(--color-muted);
-}
-
-.destinations {
-    margin-block-start: --spacing(1);
-    font-size: var(--text-sm);
 }
 
 /* from md down to the footer at least, so the side view has the window's height to fill even next to a short page */

@@ -107,6 +107,24 @@ describe("fetching a timetable day", () => {
     });
 });
 
+describe("fetching a multi-stop timetable's day", () => {
+    it("asks for the stops in one go, naming each run's stop", async () => {
+        const piotrkowska = { id: "s", name: "Piotrkowska", variant: "01", $type: "vnd.cojedzie.stop" as const };
+        const api = client([[dto("2026-11-13T07:00:00Z"), { ...dto("2026-11-13T07:05:00Z"), stop: { id: "u" } }]]);
+        const date = Temporal.PlainDate.from("2026-11-13");
+
+        const day = await fetchTimetableDay(api as never, { stop: ["s", "u", "w"], date }, [], [piotrkowska]);
+
+        // the stop's endpoint adds the others to its own
+        expect(api.get).toHaveBeenCalledWith(
+            "v1_stop_timetable",
+            expect.objectContaining({ params: { stop: "s" }, query: expect.objectContaining({ stop: "u,w" }) }),
+        );
+        // a stop not given stays a reference
+        expect(day.map(departure => departure.stop)).toEqual([piotrkowska, { id: "u" }]);
+    });
+});
+
 describe("fetching a line", () => {
     const tracks = [{ id: "t1", kind: "main", description: "", line: six, stops: [] }];
     const client = (line: () => Promise<unknown>) => ({

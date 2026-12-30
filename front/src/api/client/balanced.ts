@@ -119,6 +119,14 @@ export class LoadBalancedClient<
 
                 return result;
             } catch (err) {
+                // the API answered that the request is wrong (a stop it doesn't have): asking again, or another node,
+                // wouldn't change it, and the node isn't failing
+                if (isClientError(err)) {
+                    this.options.onRequestFailure?.(err, requestInfo);
+                    this.options.onRequestEnd?.(err, requestInfo);
+                    throw err;
+                }
+
                 if (definition.node) {
                     await clientContext().network.nodeFailed(definition.node.id);
                 } else {
@@ -137,4 +145,11 @@ export class LoadBalancedClient<
             }
         }
     }
+}
+
+/** An answer of 4xx, other than a timeout or too many requests, which may pass */
+function isClientError(error: unknown): boolean {
+    const status = (error as { response?: { status?: number } } | null)?.response?.status;
+
+    return status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
 }

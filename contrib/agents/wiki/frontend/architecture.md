@@ -323,10 +323,13 @@ on a line, "Rozkład dla" with the line picker naming the lines shown on a stop 
 wszystkich linii"), the same for one line or several (#327), and "Rozkłady jazdy" on the search, visually hidden there
 as the search's own section says it. Like the crumbs, it names only the line of its route (no symbol, "dla linii" on a
 limited stop, until the page loads it). On a phone, a stop limited to one line has a "Trasa" link at the end of the
-heading's row (below). Under it, on a stop, the section "Przystanki" (an `h2`, ready for several stops, #159) names the
-stop (`StopLabel`, "Przystanek" until it loads) with its directions and their lines (`StopDestinations`, from the
-emitted stop); the stop is held for at most `BREADCRUMB_HOLD_MS` while the next loads (`useHeld`, a value that keeps
-what it was for a while once it goes `null`), so moving between stops doesn't flash a placeholder. Each line there is a
+heading's row (below). Under it, on a stop, the section "Przystanki" (`components/stop-picker/ChosenStops.vue`, an `h2`, made to be shared
+with the departures page, #361) lists the stops of the URL, each named (`StopLabel`, "Przystanek" until it loads,
+"Nie znaleziono przystanku „…”" once the stop page says the provider has none such) with its directions and their
+lines (`StopDestinations`, from the emitted stops); a single stop is held for at most `BREADCRUMB_HOLD_MS` while the
+next loads (`useHeld`, a value that keeps what it was for a while once it goes `null`), so moving between stops
+doesn't flash a placeholder. With two stops or more each has a remove button (`aria-label` "Usuń przystanek" and the
+stop), leading to the others with the same lines and day. Each line there is a
 link ("Linia 8") to the stop limited to it, the same `lineAtStop` the line picker leads to (so `?date=` is kept), with
 a focus ring; the lines shown are current, their symbols filled (`LineSymbol filled`: the number on the line type's
 colour): `aria-current="page"` on the link to the page itself (`isExactActive` of a custom `router-link`),
@@ -458,7 +461,21 @@ change; stale responses are dropped. Once loaded, a param that isn't the stop's 
 bookmark, a link from a node without slugs, a former slug) is replaced in place by it: `canonicalStopParams(params, stop)`
 (`src/timetable/page.ts`) and `router.replace` keeping the other params, the query and the hash, so no history entry
 is added and Back skips the id URL. The page then sees the same stop under its new param and fetches nothing again.
-Only one stop is named by `:stop`; several stops in one timetable (#159) would need a list of them there.
+**A multi-stop timetable** (#159, `contrib/GLOSSARY.md`, ADR 0050) names its stops in `:stop`, separated by commas
+(`/trojmiasto/timetable/piotrkowska-01,piotrkowska-03`, `.../lines/2,8` too), read by `timetableStopsFromParams`;
+nothing is saved, the URL is the view, and a single stop keeps its URL. Slugs and the ids of the providers have no
+commas. The stop page loads each stop as above, in parallel (a stop already shown isn't asked for again when the
+stops change), leaves out a stop the API answers 404 for and shows the others (none found: "Nie znaleziono tych
+przystanków."), and asks for the day of all of them in one request: `fetchTimetableDay` with several ids puts the
+first in the path and the others in `?stop=` (the stop's endpoint adds them to its own), and fills in each run's
+stop from the stops loaded (the API sends references). It emits `stops` (the stops found and the params of the
+missing ones) and `tracks` (the stops and their tracks, each once), and the layout uses them only while they are of
+the URL's stops (`ofRoute`). The line picker lists every stop's lines, and lines limit them all. `canonicalStopParams`
+names each stop by its slug, `canonicalTimetablePath` and `timetableTitle` ("na przystankach A 01, A 03") list them,
+and the crumb is "2 przystanki" (`stopsCountLabel`, the Polish plural forms), known from the URL so never pending: a
+crumb's `content` is `null` while it waits for data, `undefined` when it needs none. The stop page gives the
+timetable `show-stops` (below) with several stops. The line page
+next to a multi-stop timetable marks no stop on its rail.
 
 **Lines in URLs are named by their slugs too** (`/trojmiasto/timetable/lines/n1`, `/piotrkowska-02/lines/8,n1`), the
 slug being the line's symbol in lowercase. `Line.slug` may be null or missing as well, so links name a line by
@@ -659,5 +676,10 @@ use `replaceStorages` with `MemoryStorage` instead of the browser. API calls are
 a node that exposes the requested endpoint and satisfies a `require` predicate (e.g. minimum version), falling
 back to the default API. Endpoint names in `src/api/endpoints.ts` mirror the Symfony route names (`v1_stop_list`,
 ...), so renaming a route or changing its version is a cross-stack change.
+
+The balanced client (`src/api/client/balanced.ts`) retries a failed request up to `maxRetries` times (5 by default,
+waiting 3 s more each time, about 30 s), marking the node failed, and resolves to `undefined` when all of them fail.
+An answer of 4xx other than 408 and 429 (a stop or line the provider doesn't have) is thrown at once instead, without
+retrying or blaming the node, so a page can tell "not found" apart (`isNotFound` in `src/timetable/fetch.ts`).
 
 Node side and endpoint versioning: [../api/federation.md](../api/federation.md).
