@@ -20,20 +20,20 @@
 import type { ApiClient } from "@/api/client";
 import type { Endpoints } from "@/api/endpoints";
 import type { Line, Track } from "@/model";
-import { type LineTrack, mainTracksOfLines } from "@/timetable";
+import { type FoundLine, linesWithEnds } from "@/timetable";
 
 type Client = ApiClient<Endpoints, "provider">;
 
-/** The lines whose tracks are listed, the first ones found; a short query matches more than a search can show. */
+/** The lines listed, the first ones found; a short query matches more than a search can show. */
 const MAX_LINES = 10;
 /** The tracks of the lines in one request: the API's largest page, more than ten lines have. */
 const TRACKS_LIMIT = 100;
 
 /**
- * Searches lines whose symbol starts with the given one, ignoring case, and lists their main tracks: the lines in the
- * API's display order, a line without a main track alone.
+ * Searches lines whose symbol starts with the given one, ignoring case, each with its ends as its main tracks tell
+ * them, in the API's display order.
  */
-export async function searchLineTracks(client: Client, symbol: string): Promise<LineTrack[]> {
+export async function searchLines(client: Client, symbol: string): Promise<FoundLine[]> {
     const { data } = await client.get("v1_line_list", { query: { symbol }, version: "^1.0" });
     const lines = (data as Line[]).slice(0, MAX_LINES);
 
@@ -47,5 +47,5 @@ export async function searchLineTracks(client: Client, symbol: string): Promise<
         query: { line: lines.map(line => line.id).join(","), limit: TRACKS_LIMIT },
     });
 
-    return mainTracksOfLines(lines, tracks.data as Track[]);
+    return linesWithEnds(lines, tracks.data as Track[]);
 }

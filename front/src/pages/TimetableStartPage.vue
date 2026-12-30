@@ -1,41 +1,46 @@
 <template>
-    <!-- the search, the lines found and the stops, recent or found, each a section of its own -->
+    <!-- the search, then the recent stops and every line until something is typed, the lines and stops found after;
+         from md the layout shows every line in the right column instead -->
     <div class="timetable-start">
         <ui-section title="Rozkłady jazdy">
             <input
                 class="form-control form-control--framed"
                 type="search"
                 :value="query"
-                placeholder="Przystanek lub linia"
-                aria-label="Przystanek lub linia"
+                placeholder="Linia lub przystanek"
+                aria-label="Linia lub przystanek"
                 @input="query = ($event.target as HTMLInputElement).value"
             />
         </ui-section>
 
-        <ui-section v-if="lines.length > 0" title="Linie" aria-label="Linie">
-            <ul class="line-tracks">
-                <li v-for="row in lines" :key="row.track?.id ?? row.line.id">
-                    <component :is="hasLinePage ? RouterLink : 'div'" v-bind="lineLink(row)" class="line-track">
-                        <line-symbol :line="row.line" />
-                        <span v-if="row.track" class="ends">{{ trackEndsLabel(row.track) }}</span>
-                    </component>
-                </li>
-            </ul>
-        </ui-section>
-
-        <ui-section
-            v-if="query.length >= MIN_STOP_QUERY || history.all.length > 0"
-            :title="stopsTitle"
-            :aria-label="stopsTitle"
-        >
-            <template v-if="query.length < MIN_STOP_QUERY">
+        <template v-if="query.length === 0">
+            <ui-section v-if="history.all.length > 0" title="Ostatnio wybierane" aria-label="Ostatnio wybierane">
                 <stop-picker-history>
                     <template #primary-action="{ stop }">
                         <timetable-stop-link :stop="stop" />
                     </template>
                 </stop-picker-history>
-            </template>
-            <div v-else-if="!found" class="loading">
+            </ui-section>
+            <line-board :lines="allLines" :failed="allLinesFailed" :line-to="lineTo" class="board" />
+        </template>
+
+        <ui-section v-if="lines.length > 0" title="Linie" aria-label="Linie">
+            <ul class="found-lines">
+                <li v-for="{ line, ends } in lines" :key="line.id">
+                    <component
+                        :is="lineTo ? RouterLink : 'div'"
+                        v-bind="lineTo ? { to: lineTo(line) } : {}"
+                        class="found-line"
+                    >
+                        <line-symbol :line="line" />
+                        <span v-if="ends" class="ends">{{ ends }}</span>
+                    </component>
+                </li>
+            </ul>
+        </ui-section>
+
+        <ui-section v-if="query.length >= MIN_STOP_QUERY" title="Przystanki" aria-label="Przystanki">
+            <div v-if="!found" class="loading">
                 <ui-icon icon="spinner" />
             </div>
             <p v-else-if="found.failed" class="message">Nie udało się wyszukać przystanków.</p>
@@ -58,13 +63,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { onBeforeUnmount, type PropType, ref, shallowRef, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import api from "@/api";
 import { useHistoryStore } from "@/stores/history";
-import { lineParam } from "@/model";
-import { type LineTrack, trackEndsLabel } from "@/timetable";
-import { searchLineTracks } from "@/components/line/search";
+import { type Line, lineParam } from "@/model";
+import type { FoundLine } from "@/timetable";
+import { searchLines } from "@/components/line/search";
+import LineBoard from "@/components/line/LineBoard.vue";
 import LineSymbol from "@/components/line/LineSymbol.vue";
 import { type FoundStopGroup, searchStopGroups } from "@/components/stop-picker/search";
 import StopPickerEntry from "@/components/stop-picker/StopPickerEntry.vue";
@@ -73,11 +79,18 @@ import TimetableStopLink from "@/components/timetable/TimetableStopLink.vue";
 import UiIcon from "@/components/ui/UiIcon.vue";
 import UiSection from "@/components/ui/UiSection.vue";
 
-// the timetable's search: lines by symbol, opening a line's page on a main track, and stops by name, opening a stop's
-// timetable
+// the timetable's start: the search, lines by symbol opening a line's page and stops by name opening a stop's
+// timetable, and until something is typed the recent stops and every line
 defineOptions({ name: "TimetableStartPage" });
 
-/** Stops are searched from this many characters, as on the departures page; below it the recent stops are shown. */
+defineProps({
+    /** Every line of the provider, which the layout loads; `null` while they load */
+    allLines: { type: Array as PropType<Line[] | null>, default: null },
+    /** Every line couldn't be loaded: the search and the recent stops work all the same */
+    allLinesFailed: Boolean,
+});
+
+/** Stops are searched from this many characters, as on the departures page. */
 const MIN_STOP_QUERY = 3;
 /** Lines are searched from the first character, as short symbols ("2", "N") are whole ones. */
 const MIN_LINE_QUERY = 1;
@@ -96,15 +109,15 @@ const query = ref("");
 const found = shallowRef<Found | null>(null);
 
 /**
- * The main tracks of the lines found for a recent query, kept while the next one is searched; empty below the
- * threshold, until the first answer, or when the search failed
+ * The lines found for a recent query with their ends, kept while the next one is searched; empty below the threshold,
+ * until the first answer, or when the search failed
  */
-const lines = shallowRef<LineTrack[]>([]);
+const lines = shallowRef<FoundLine[]>([]);
 
 async function searchLinesFor(searched: string) {
-    let result: LineTrack[];
+    let result: FoundLine[];
     try {
-        result = await searchLineTracks(api, searched);
+        result = await searchLines(api, searched);
     } catch {
         result = [];
     }
@@ -153,28 +166,24 @@ watch(query, current => {
 
 onBeforeUnmount(() => clearTimeout(timeout));
 
-// a found track opens its line's page on it, a line without a main track the page alone; a router without the page
-// (Storybook's, a test's) gets the rows without links
-// the stops chosen before until a stop is searched for, then the stops found
-const stopsTitle = computed(() => (query.value.length < MIN_STOP_QUERY ? "Ostatnio wybierane" : "Przystanki"));
-
-const hasLinePage = router.hasRoute("timetable-line");
-
-function lineLink({ line, track }: LineTrack) {
-    if (!hasLinePage) {
-        return {};
-    }
-
-    return {
-        to: { name: "timetable-line", params: { line: lineParam(line) }, query: track ? { track: track.id } : {} },
-    };
-}
+// a line opens its page, which picks the direction; a router without the page (Storybook's, a test's) gets the lines
+// without links
+const lineTo = router.hasRoute("timetable-line")
+    ? (line: Line) => ({ name: "timetable-line", params: { line: lineParam(line) } })
+    : undefined;
 </script>
 
 <style scoped>
 @reference "@styles/tailwind.css";
 
-.line-tracks {
+/* from md the layout shows every line next to the search */
+.board {
+    @variant md {
+        display: none;
+    }
+}
+
+.found-lines {
     @apply list-underlined;
 
     & > li {
@@ -182,8 +191,8 @@ function lineLink({ line, track }: LineTrack) {
     }
 }
 
-/* a row like a stop's: the symbol, then where the track runs */
-.line-track {
+/* a row like a stop's: the symbol, then the line's ends */
+.found-line {
     display: flex;
     align-items: center;
     gap: --spacing(2);

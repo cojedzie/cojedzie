@@ -90,15 +90,29 @@ export function trackEndsLabel(track: Track): string {
     return track.origin ? `${track.origin.name} ${label}` : label;
 }
 
-/** A line as the timetable search lists it: one of its main tracks, or the line alone when it has none. */
-export type LineTrack = { line: Line; track?: Track };
+/** A line as the timetable search lists it: with its two ends, when a main track tells them. */
+export type FoundLine = { line: Line; ends?: string };
 
-/** The main tracks of the lines, in the lines' order and the tracks' within each line; a line without one stays alone. */
-export function mainTracksOfLines(lines: Line[], tracks: Track[]): LineTrack[] {
-    return lines.flatMap(line => {
-        const main = tracks.filter(track => track.line.id === line.id && track.kind === "main");
+/**
+ * The lines with their ends, in the lines' order: where the first main track runs, "Cisowa SKM ↔ Gdynia Dworzec Gł.
+ * PKP" when the line has other main tracks (the way back), "Oliwa → Jelitkowo" when it is the only one; only
+ * "→ Jelitkowo" when its origin isn't known, and no ends without a main track.
+ */
+export function linesWithEnds(lines: Line[], tracks: Track[]): FoundLine[] {
+    return lines.map(line => {
+        const [first, ...others] = tracks.filter(track => track.line.id === line.id && track.kind === "main");
 
-        return main.length > 0 ? main.map(track => ({ line, track })) : [{ line }];
+        if (!first) {
+            return { line };
+        }
+
+        const destination = trackDestination(first)?.name ?? "";
+
+        if (!first.origin) {
+            return { line, ends: `→ ${destination}` };
+        }
+
+        return { line, ends: `${first.origin.name} ${others.length > 0 ? "↔" : "→"} ${destination}` };
     });
 }
 
