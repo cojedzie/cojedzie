@@ -154,9 +154,24 @@ imports with `task api:update` (performance mode). Single-day reads (`stream()`,
   list keep their validity, so a partial feed expires nothing it doesn't cover.
 - `track.kind` (`TrackKind`, ADR 0031) comes from the trip's `type` in the trips feed: `MAIN` → `main`,
   `NON_PASSENGER` (depot runs) → `non-passenger`, anything else → `side`. `SIDE` is ZTM's shortened runs; other
-  agencies send `UNKNOWN`, so about half the routes (90 of 183 on 2026-10-28) have no main track. Providers that
-  can't tell leave the default `side`. Non-passenger tracks and their trips are imported like any other; the API
+  agencies send `UNKNOWN`, so about half the routes (90 of 183 on 2026-10-28) have no main track from ZTM. Providers
+  that can't tell leave the default `side`. Non-passenger tracks and their trips are imported like any other; the API
   hides them (see the filtering page).
+- Main tracks of the lines without one are derived after the schedule (ADR 0031) by
+  `ZtmGdanskMainTrackDataImporter`, which runs `DataImport\MainTrackDerivation` in one transaction, on entities.
+  `Repository\TrackEntityRepository::findRunningWithCounts()` loads the passenger tracks valid now or later that have
+  stops, with their end stops and, in the same DQL query, the number of their trips valid then and of their stops (a
+  correlated subquery and `SIZE()`), so no trip is loaded; `findWithMetadata()` the tracks marked before. Both refresh
+  the identity map (`Query::HINT_REFRESH`), as the importers write tracks with DBAL. Per line without a `main` track
+  (derived ones don't count), it marks the most-run track and the most-run one back (origin and final stop names
+  swapped), or else the most-run one ending elsewhere; the tracks derived before and not chosen again go back to
+  `side`, then one `flush()`. Most-run is by those trips, then stops, then the lower id. A derived main track has
+  `kind_derived: true` in its metadata (`MainTrackDerivation::DERIVED_METADATA_KEY`, see the entities page); the
+  derivation keeps the other keys. The track importer writes `metadata = NULL` with the provider's kind, so a track the
+  provider makes `main` isn't reset by the next derivation. Tracks without stops are never chosen: they have no
+  destination, and `TrackEntity::$final` can't hold none. When the schedule node fails (every line job failed) the
+  derivation is skipped and these lines have no main track until the next import. The provider-agnostic part takes a
+  provider id, so another provider's importer can call it after its trips.
 - `trip.service_date` (not null, indexed) is the service day of the trip: **importers must set it**
   (`TripEntity::setServiceDate()`, or the `service_date` column in bulk inserts). The ZTM importer uses the date of the
   `stopTimes` request that listed the trip, so a run after midnight stays on its day. The rollout migration deleted

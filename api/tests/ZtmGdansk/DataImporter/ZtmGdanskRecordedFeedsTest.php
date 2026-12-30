@@ -21,11 +21,13 @@ declare(strict_types=1);
 
 namespace App\Tests\ZtmGdansk\DataImporter;
 
+use App\DataImport\MainTrackDerivation;
 use App\DataImport\TableSlugs;
 use App\DataImport\TableUpserter;
 use App\Dto\Line;
 use App\Event\DataUpdateEvent;
 use App\Provider\ZtmGdansk\DataImporter\ZtmGdanskLineDataImporter;
+use App\Provider\ZtmGdansk\DataImporter\ZtmGdanskMainTrackDataImporter;
 use App\Provider\ZtmGdansk\DataImporter\ZtmGdanskOperatorsDataImporter;
 use App\Provider\ZtmGdansk\DataImporter\ZtmGdanskScheduleDataImporter;
 use App\Provider\ZtmGdansk\DataImporter\ZtmGdanskStopDataImporter;
@@ -102,6 +104,40 @@ final class ZtmGdanskRecordedFeedsTest extends ImporterTestCase
             'trip_stop',
             "departure < '2026-10-27 23:00:00' OR departure > '2026-10-29 23:00:00'",
         ));
+
+        $this->mainTracks()->import($this->reporter(), $this->event);
+
+        // every line with a passenger track with stops has a main one, derived where its agency names none
+        $this->assertSame(0, $this->rowCount(
+            'line',
+            "id IN (SELECT line_id FROM track WHERE kind <> 'non-passenger' AND final_id IS NOT NULL)
+                AND id NOT IN (SELECT line_id FROM track WHERE kind = 'main')",
+        ));
+        // ZTM Gdańsk's own lines are left as they are
+        $this->assertSame(185, $this->rowCount('track', "kind = 'main' AND metadata IS NULL"));
+        // Gdynia's line 22, by its stops as its schedule isn't recorded: not the shortened run from Grabówek SKM
+        $this->assertSame(
+            [['Cisowa SKM', 'Gdynia Dworzec Gł. PKP'], ['Gdynia Dworzec Gł. PKP', 'Cisowa SKM']],
+            $this->mainTrackEnds('22'),
+        );
+    }
+
+    /**
+     * Names of the origin and final stop of each main track of the line.
+     *
+     * @return list<array{string, string}>
+     */
+    private function mainTrackEnds(string $symbol): array
+    {
+        return $this->connection->fetchAllNumeric(
+            "SELECT os.name, fs.name FROM track t
+                JOIN line l ON l.id = t.line_id
+                JOIN track_stop ots ON ots.id = t.origin_id JOIN stop os ON os.id = ots.stop_id
+                JOIN track_stop fts ON fts.id = t.final_id JOIN stop fs ON fs.id = fts.stop_id
+            WHERE l.symbol = :symbol AND t.kind = 'main'
+            ORDER BY os.name",
+            ['symbol' => $symbol],
+        );
     }
 
     private function importOperatorsStopsAndLines(): void
@@ -143,6 +179,15 @@ final class ZtmGdanskRecordedFeedsTest extends ImporterTestCase
             new IdUtils(),
             new JsonStreamer(),
             $this->config(),
+            $this->clock(),
+        );
+    }
+
+    private function mainTracks(): ZtmGdanskMainTrackDataImporter
+    {
+        return new ZtmGdanskMainTrackDataImporter(
+            $this->connection,
+            self::getContainer()->get(MainTrackDerivation::class),
             $this->clock(),
         );
     }
