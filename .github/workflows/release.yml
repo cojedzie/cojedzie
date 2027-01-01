@@ -158,7 +158,7 @@ jobs:
       # all images and variants, released images are public and used outside our deployment
       # the GitHub runtime variables the gha cache needs, which bake-action used to pass on its own
       - name: Expose the GitHub runtime
-        uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+        uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
       # the registry gives up on an upload its object storage rejects (503) and has no option to retry longer, so a
       # failed push is tried twice more after a pause; layers already pushed are not sent again
       - name: Build and push
